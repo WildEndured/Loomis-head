@@ -13,7 +13,6 @@
       --accent-hover: #1d4ed8;
       --border-color: #e5e7eb;
     }
-
     body {
       margin: 0;
       font-family: system-ui, -apple-system, sans-serif;
@@ -23,7 +22,6 @@
       flex-direction: column;
       height: 100vh;
     }
-
     header {
       background: var(--panel-bg);
       border-bottom: 1px solid var(--border-color);
@@ -34,12 +32,9 @@
       flex-shrink: 0;
       box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
-
     header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
     .header-buttons { display: flex; gap: 0.75rem; }
-
     .main-layout { display: flex; flex: 1; overflow: hidden; }
-
     .canvas-container {
       flex: 1;
       display: flex;
@@ -56,9 +51,7 @@
       background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
       overflow: auto;
     }
-
     .canvas-container.drag-over { outline: 3px dashed var(--accent-color); outline-offset: -8px; }
-
     svg {
       background: white;
       border-radius: 8px;
@@ -67,9 +60,7 @@
       max-height: 100%;
       display: block;
     }
-
     svg.drawing-mode { cursor: crosshair; }
-
     .controls-panel {
       width: 340px;
       background: var(--panel-bg);
@@ -81,7 +72,6 @@
       gap: 1rem;
       flex-shrink: 0;
     }
-
     .control-group { display: flex; flex-direction: column; gap: 0.25rem; }
     .control-group label {
       font-size: 0.875rem; font-weight: 500;
@@ -93,7 +83,6 @@
       width: 100%; padding: 0.4rem; border: 1px solid var(--border-color);
       border-radius: 6px; background: white; font-size: 0.85rem;
     }
-
     .btn {
       padding: 0.6rem 1rem; background-color: var(--accent-color); color: white;
       border: none; border-radius: 6px; font-weight: 500; cursor: pointer;
@@ -107,26 +96,17 @@
     .btn-success:hover { background-color: #15803d; }
     .btn-danger { background-color: #dc2626; }
     .btn-danger:hover { background-color: #b91c1c; }
-
     .section-title {
       font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;
       color: #6b7280; margin: 0.5rem 0 0.25rem; font-weight: 600;
       border-bottom: 1px solid var(--border-color); padding-bottom: 0.25rem;
     }
-
     .toggle-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
     .toggle-row input { width: auto; }
-
     .btn-row { display: flex; gap: 0.5rem; }
     .btn-row .btn { flex: 1; }
-
-    #bezierPointsList {
-      display: flex; flex-direction: column; gap: 4px;
-      max-height: 160px; overflow-y: auto;
-    }
-
+    #bezierPointsList { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
     .hint { font-size: 0.75rem; color: #9ca3af; margin: 0; line-height: 1.35; }
-
     .legend {
       margin-top: auto; padding-top: 1rem;
       border-top: 1px solid var(--border-color);
@@ -135,7 +115,6 @@
     .legend-title { font-weight: 600; margin-bottom: 0.5rem; color: #1f2937; }
     .legend-item { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; line-height: 1.3; }
     .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
     @media (max-width: 768px) {
       .main-layout { flex-direction: column; }
       .controls-panel { width: 100%; border-left: none; border-top: 1px solid var(--border-color); max-height: 45vh; }
@@ -173,30 +152,22 @@
       <div id="controlsList"></div>
       <button class="btn btn-secondary" id="resetBtn" style="width: 100%;">Сбросить параметры</button>
 
-      <!-- ================= ПОДЛОЖКА ================= -->
       <div class="section-title">Подложка (референс)</div>
-
       <div class="btn-row">
         <button class="btn" id="loadBtn">📁 Загрузить…</button>
         <button class="btn btn-secondary" id="fitBtn">Вписать</button>
       </div>
       <input type="file" id="fileInput" accept="image/*" style="display:none">
       <p class="hint">…или перетащите картинку (PNG/JPG) прямо на холст.</p>
-
-      <label class="toggle-row">
-        <input type="checkbox" id="bdVisible" checked> Показывать подложку
-      </label>
-
+      <label class="toggle-row"><input type="checkbox" id="bdVisible" checked> Показывать подложку</label>
       <div class="control-group">
         <label>Масштаб: <span class="value-display" id="val-bdScale">1.00</span></label>
         <input type="range" id="bdScale" min="0.1" max="3" step="0.01" value="1">
       </div>
-
       <div class="control-group">
         <label>Прозрачность: <span class="value-display" id="val-bdOpacity">0.50</span></label>
         <input type="range" id="bdOpacity" min="0" max="1" step="0.01" value="0.5">
       </div>
-
       <div class="control-group">
         <label>Смешение (blend):</label>
         <select id="bdBlend">
@@ -209,33 +180,23 @@
           <option value="difference">difference</option>
         </select>
       </div>
-
       <div class="control-group">
         <label>Позиция X: <span class="value-display" id="val-bdX">0</span></label>
         <input type="range" id="bdX" min="-400" max="400" step="1" value="0">
       </div>
-
       <div class="control-group">
         <label>Позиция Y: <span class="value-display" id="val-bdY">0</span></label>
         <input type="range" id="bdY" min="-400" max="400" step="1" value="0">
       </div>
-
       <div class="control-group">
         <label>Поворот: <span class="value-display" id="val-bdRot">0°</span></label>
         <input type="range" id="bdRot" min="0" max="360" step="1" value="0">
       </div>
-
-      <label class="toggle-row">
-        <input type="checkbox" id="bdExport" checked> Включать подложку в скачанный SVG
-      </label>
+      <label class="toggle-row"><input type="checkbox" id="bdExport" checked> Включать подложку в скачанный SVG</label>
       <p class="hint">💡 Тяните подложку мышью, когда режим рисования кривой <b>выключен</b>. Колесо мыши — масштаб.</p>
 
-      <!-- ================= КРИВАЯ ================= -->
       <div class="section-title">Кривая профиля (Безье)</div>
-      <label class="toggle-row">
-        <input type="checkbox" id="bezierToggle">
-        Режим рисования (клик по холсту = точка)
-      </label>
+      <label class="toggle-row"><input type="checkbox" id="bezierToggle"> Режим рисования (клик по холсту = точка)</label>
       <div class="btn-row">
         <button class="btn btn-danger" id="bezierReset">Очистить</button>
         <button class="btn btn-secondary" id="bezierExport">Экспорт точек</button>
@@ -246,36 +207,47 @@
         <div class="legend-title">Индекс слоёв (снизу вверх):</div>
         <div class="legend-item"><div class="dot" style="background:#d1d5db"></div> <b>1:</b> Подложка-референс</div>
         <div class="legend-item"><div class="dot" style="background:#1f2937"></div> <b>2:</b> Круг черепа + направляющие L0–L5</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>3:</b> Точки прикрепления челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>4:</b> Угловые точки челюсти</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>3:</b> Точки прикрепления челюсти (Ⓐ)</div>
+        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>4:</b> Угловые точки (Ⓑ) и подбородок (Ⓒ)</div>
         <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>5:</b> Кривая Безье (ваш контур)</div>
       </div>
     </div>
   </div>
 
-  <!-- МОДУЛЬ HEAD.JS (исходная параметрическая челюсть) -->
+  <!-- МОДУЛЬ HEAD.JS — математика челюсти по Лумису -->
   <script>
     (function () {
       'use strict';
       const NS = 'http://www.w3.org/2000/svg';
       const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
+      const rad = (d) => (d * Math.PI) / 180;
 
-      const params = {
-        rotation: 0,
-        topShift: 0,
-        bottomShift: 0,
-        widthMul: 1.0,
-        radiusMul: 1.0,
-        chinHeightShift: 0,
-        chinWidth: 0.10,
-        jawAttach: 0.20,
-        jawLength: 0.35,
-        jawAngleWidth: -0.30,
+      // Ползунки Лумиса (jaw_*, chin_*, r0) + наши (сетка/круг)
+      const SPECS = {
+        rotation:       { label: 'Вращение (Rotation)', min: -180, max: 180, step: 1,    def: 0,   unit: '°' },
+        topShift:       { label: 'Сдвиг L0',            min: -1,   max: 1,   step: 0.01, def: 0 },
+        bottomShift:    { label: 'Сдвиг L3',            min: -1,   max: 1,   step: 0.01, def: 0 },
+        widthMul:       { label: 'Ширина круга',        min: 0.1,  max: 2,   step: 0.01, def: 1 },
+        radiusMul:      { label: 'Радиус круга',        min: 0.1,  max: 2,   step: 0.01, def: 1 },
+        chinHeightShift:{ label: 'Сдвиг L4',            min: -1,   max: 1,   step: 0.01, def: 0 },
+        r0:             { label: '③ Размер круга',      min: 0.3,  max: 0.95,step: 0.01, def: 0.68 },
+        jaw_start:      { label: 'Ⓐ Начало челюсти',    min: -60,  max: 60,  step: 1,    def: 0,   unit: '°' },
+        jaw_len:        { label: '⑦ Длина челюсти',     min: 0,    max: 1.2, step: 0.01, def: 0.4 },
+        jaw_tilt:       { label: '⑦ Наклон челюсти',    min: -40,  max: 70,  step: 1,    def: 10,  unit: '°' },
+        jaw_x:          { label: 'Ⓑ Ширина скулы',      min: 0.2,  max: 0.95,step: 0.01, def: 0.62 },
+        chin_len:       { label: 'Ⓒ Высота подбородка', min: 0.5,  max: 1.5, step: 0.01, def: 1 },
+        chin_front:     { label: 'Ⓒ Выступ подбородка', min: 0.4,  max: 1.4, step: 0.01, def: 0.85 },
+        chin_w:         { label: 'Ⓒ Ширина подбородка', min: 0.03, max: 0.6, step: 0.01, def: 0.22 },
+        chin_round:     { label: 'Ⓒ Скругление',        min: 0,    max: 1,   step: 0.01, def: 0.5 },
       };
-      const DEFAULT_PARAMS = Object.freeze({ ...params });
-      let els = null;
+      const CUT = 0.73; // ширина головы (фикс. как в пресете «Стандарт»)
 
+      const params = {};
+      for (const k in SPECS) params[k] = SPECS[k].def;
+      const DEFAULT_PARAMS = Object.freeze({ ...params });
+
+      let els = null;
       function ensureDom() {
         if (els) return els;
         const headGroup = document.getElementById('headGroup');
@@ -296,7 +268,6 @@
         if (attrs) for (const k in attrs) node.setAttribute(k, attrs[k]);
         return node;
       }
-      function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
@@ -314,64 +285,42 @@
         const l4Min = l3 + MIN_GAP_L3_L4 * headH, l4Max = bottomY - MIN_GAP_L4_L5 * headH;
         if (l4 < l4Min) l4 = l4Min; if (l4 > l4Max) l4 = l4Max;
         if (l4Min > l4Max) l4 = Math.max(l4Min, (l3 + bottomY) / 2);
-        let chinHalf = (params.chinWidth * headH) / 2;
-        const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
-        if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
-        const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
-        const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
-        const baseTheta = Math.asin(attachRatio);
-        const angleDX = params.jawAngleWidth * rx;
-        const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
-        const jawLen = Math.min(params.jawLength, maxJawLen);
-        const jawDY = jawLen * headH;
 
-        function getJawSide(sign) {
-          const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
-          const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
-          const attachY = cy + ry * Math.sin(theta);
-          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
-          const angleY = attachY + jawDY;
-          return {
-            attach: { x: attachX, y: attachY },
-            angle: { x: angleX, y: angleY },
-            chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 }
-          };
+        const baseHead = { headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry, chinY: l4 };
+
+        // === Формула челюсти Лумиса (в единицах, радиус круга = 1) ===
+        const r0 = params.r0, tilt = rad(params.jaw_tilt), js = rad(params.jaw_start);
+        // A — крепление у уха
+        const A_u = r0 * Math.sin(js);
+        const A_v = r0 * Math.cos(js);
+        // B — угол челюсти
+        const B_u = A_u + params.jaw_len * Math.sin(tilt);
+        const B_v = A_v + params.jaw_len * Math.cos(tilt);
+        // C — подбородок
+        const C_u = params.chin_front;
+        const C_v = r0 * (1 + params.chin_len);
+
+        // === Проекция в SVG: X = cx + (±px·cosθ + u·sinθ)·R, Y = cy + v·R ===
+        const rotRad = rad(params.rotation);
+        const cos = Math.cos(rotRad), sin = Math.sin(rotRad);
+        const R = ry; // круг одинаков во всех ракурсах
+
+        function proj(px, pu, pv, sign) {
+          return { x: cx + (sign * px * cos + pu * sin) * R, y: cy + pv * R };
         }
 
-        const right = getJawSide(1), left = getJawSide(-1);
-        const baseHead = { headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry, chinY: l4, chinHalf, chinLeftX, chinRightX, jaw: { right, left } };
-
-        // 3D-проекция челюсти
-        const rotRad = (params.rotation * Math.PI) / 180;
-        const cos = Math.cos(rotRad), sin = Math.sin(rotRad);
-        const rz = rx * 0.85;
-        const projectX = (x3d, z3d) => cx + (x3d * cos) + (z3d * sin);
-
-        const r_attach_x3d = right.attach.x - cx, r_attach_z3d = 0;
-        const l_attach_x3d = left.attach.x - cx, l_attach_z3d = 0;
-        const r_angle_x3d = right.angle.x - cx, r_angle_z3d = rz * 0.6;
-        const l_angle_x3d = left.angle.x - cx, l_angle_z3d = rz * 0.6;
-        const r_chin_x3d = chinRightX - cx, r_chin_z3d = rz * 0.9;
-        const l_chin_x3d = chinLeftX - cx, l_chin_z3d = rz * 0.9;
-
-        const proj_r_attach_x = projectX(r_attach_x3d, r_attach_z3d);
-        const proj_r_angle_x = projectX(r_angle_x3d, r_angle_z3d);
-        const proj_r_chin_x = projectX(r_chin_x3d, r_chin_z3d);
-        const proj_l_attach_x = projectX(l_attach_x3d, l_attach_z3d);
-        const proj_l_angle_x = projectX(l_angle_x3d, l_angle_z3d);
-        const proj_l_chin_x = projectX(l_chin_x3d, l_chin_z3d);
+        const side = (sign) => ({
+          A: proj(CUT, A_u, A_v, sign),
+          B: proj(params.jaw_x, B_u, B_v, sign),
+          C: proj(params.chin_w, C_u, C_v, sign),
+        });
+        const right = side(1), left = side(-1);
         const isRightLeading = sin > 0;
 
         return {
           ...baseHead,
-          jaw: {
-            attachRight: { x: proj_r_attach_x, y: right.attach.y },
-            angleRight: { x: proj_r_angle_x, y: right.angle.y },
-            chinRight: { x: proj_r_chin_x, y: right.chin.y },
-            attachLeft: { x: proj_l_attach_x, y: left.attach.y },
-            angleLeft: { x: proj_l_angle_x, y: left.angle.y },
-            chinLeft: { x: proj_l_chin_x, y: left.chin.y },
-          },
+          jaw: { right, left },
+          chinY: right.C.y,
           rotationInfo: { isRightLeading }
         };
       }
@@ -394,54 +343,60 @@
 
       function drawHead(h) {
         const { headGroup } = els; clear(headGroup);
-        const rotInfo = h.rotationInfo, r = h.jaw;
+        const rotInfo = h.rotationInfo, j = h.jaw;
 
-        // Череп (эллипс — всегда круглый)
+        // Череп — круг во всех ракурсах
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
-        function drawJawSide(side, isFront) {
-          const pts = side === 'right'
-            ? `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`
-            : `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`;
-          return svgEl('polyline', {
-            points: pts, fill: 'none',
+        // Одна сторона челюсти: A→B→(C кривой)
+        function sidePath(s, isFront) {
+          const round = params.chin_round;
+          let d;
+          if (round > 0.01) {
+            // подбородок скруглён: кривая через C как контрольную
+            d = `M ${s.A.x} ${s.A.y} L ${s.B.x} ${s.B.y} Q ${s.C.x} ${s.C.y} ${s.C.x} ${s.C.y + round * 4}`;
+          } else {
+            d = `M ${s.A.x} ${s.A.y} L ${s.B.x} ${s.B.y} L ${s.C.x} ${s.C.y}`;
+          }
+          return svgEl('path', {
+            d, fill: 'none',
             stroke: isFront ? '#1f2937' : '#9ca3af',
             'stroke-width': isFront ? 3 : 1.5,
-            'stroke-linejoin': 'round',
-            'stroke-opacity': isFront ? 1.0 : 0.3,
+            'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+            'stroke-opacity': isFront ? 1 : 0.3,
             'stroke-dasharray': isFront ? 'none' : '4 4'
           });
         }
 
         // Дальняя сторона
-        headGroup.appendChild(drawJawSide(rotInfo.isRightLeading ? 'left' : 'right', false));
+        headGroup.appendChild(sidePath(rotInfo.isRightLeading ? j.left : j.right, false));
 
-        // Линия подбородка
-        const chinOpacity = Math.max(0.3, Math.abs(Math.cos((params.rotation * Math.PI) / 180)));
-        headGroup.appendChild(svgEl('line', {
-          x1: r.chinLeft.x, y1: h.chinY,
-          x2: r.chinRight.x, y2: h.chinY,
-          fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-opacity': chinOpacity
-        }));
+        // Линия подбородка (видна только в анфас)
+        const chinOpacity = Math.max(0, Math.abs(Math.cos(rad(params.rotation))) - 0.05);
+        if (chinOpacity > 0.01) {
+          headGroup.appendChild(svgEl('line', {
+            x1: j.left.C.x, y1: j.left.C.y, x2: j.right.C.x, y2: j.right.C.y,
+            stroke: '#1f2937', 'stroke-width': 3, 'stroke-opacity': chinOpacity, 'stroke-linecap': 'round'
+          }));
+        }
 
         // Ближняя сторона
-        headGroup.appendChild(drawJawSide(rotInfo.isRightLeading ? 'right' : 'left', true));
+        headGroup.appendChild(sidePath(rotInfo.isRightLeading ? j.right : j.left, true));
 
-        // Точки
+        // Маркеры Ⓐ/Ⓑ/Ⓒ
         const mR = h.headH * 0.012;
-        const points = [
-          { p: r.attachRight, color: '#2563eb', isFront: rotInfo.isRightLeading },
-          { p: r.attachLeft, color: '#2563eb', isFront: !rotInfo.isRightLeading },
-          { p: r.angleRight, color: '#dc2626', isFront: rotInfo.isRightLeading },
-          { p: r.angleLeft, color: '#dc2626', isFront: !rotInfo.isRightLeading },
+        const marks = [
+          { p: j.right.A, c: '#2563eb', f: rotInfo.isRightLeading },
+          { p: j.left.A,  c: '#2563eb', f: !rotInfo.isRightLeading },
+          { p: j.right.B, c: '#dc2626', f: rotInfo.isRightLeading },
+          { p: j.left.B,  c: '#dc2626', f: !rotInfo.isRightLeading },
+          { p: j.right.C, c: '#dc2626', f: rotInfo.isRightLeading },
+          { p: j.left.C,  c: '#dc2626', f: !rotInfo.isRightLeading },
         ];
-
-        for (const pt of points) if (!pt.isFront) {
-          headGroup.appendChild(svgEl('circle', { cx: pt.p.x, cy: pt.p.y, r: mR * 0.8, fill: pt.color, opacity: 0.3 }));
-        }
-        for (const pt of points) if (pt.isFront) {
-          headGroup.appendChild(svgEl('circle', { cx: pt.p.x, cy: pt.p.y, r: mR, fill: pt.color, opacity: 0.9 }));
-          headGroup.appendChild(svgEl('circle', { cx: pt.p.x, cy: pt.p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
+        for (const m of marks) if (!m.f) headGroup.appendChild(svgEl('circle', { cx: m.p.x, cy: m.p.y, r: mR * 0.8, fill: m.c, opacity: 0.3 }));
+        for (const m of marks) if (m.f) {
+          headGroup.appendChild(svgEl('circle', { cx: m.p.x, cy: m.p.y, r: mR, fill: m.c, opacity: 0.9 }));
+          headGroup.appendChild(svgEl('circle', { cx: m.p.x, cy: m.p.y, r: mR, fill: 'none', stroke: '#fff', 'stroke-width': 1.5 }));
         }
       }
 
@@ -455,7 +410,7 @@
       function getParams() { return { ...params }; }
       function setParams(patch) { if (!patch) return; for (const k in params) if (typeof patch[k] === 'number' && isFinite(patch[k])) params[k] = patch[k]; }
       function resetParams() { Object.assign(params, DEFAULT_PARAMS); }
-      window.Head = { update, getParams, setParams, resetParams, DEFAULT_PARAMS, lastGeometry: null };
+      window.Head = { update, getParams, setParams, resetParams, DEFAULT_PARAMS, SPECS, lastGeometry: null };
     })();
   </script>
 
@@ -464,47 +419,27 @@
     (function () {
       'use strict';
       const VB = 800;
-
-      const state = {
-        visible: true, src: null, natW: 0, natH: 0,
-        baseW: VB, baseH: VB,
-        scale: 1, offX: 0, offY: 0, rot: 0,
-        opacity: 0.5, blend: 'multiply', includeInExport: true,
-      };
-
+      const state = { visible: true, src: null, natW: 0, natH: 0, baseW: VB, baseH: VB, scale: 1, offX: 0, offY: 0, rot: 0, opacity: 0.5, blend: 'multiply', includeInExport: true };
       let img, layer, ui = {};
-
       function $(id) { return document.getElementById(id); }
-
       function fit() {
         if (!state.natW || !state.natH) return;
         const ratio = Math.min(VB / state.natW, VB / state.natH);
-        state.baseW = state.natW * ratio;
-        state.baseH = state.natH * ratio;
-        state.scale = 1; state.offX = 0; state.offY = 0; state.rot = 0;
-        syncUI();
-        apply();
+        state.baseW = state.natW * ratio; state.baseH = state.natH * ratio;
+        state.scale = 1; state.offX = 0; state.offY = 0; state.rot = 0; syncUI(); apply();
       }
-
       function apply() {
         if (!img) return;
-        const w = state.baseW * state.scale;
-        const h = state.baseH * state.scale;
-        const x = VB / 2 - w / 2 + state.offX;
-        const y = VB / 2 - h / 2 + state.offY;
-        img.setAttribute('x', x);
-        img.setAttribute('y', y);
-        img.setAttribute('width', w);
-        img.setAttribute('height', h);
+        const w = state.baseW * state.scale, h = state.baseH * state.scale;
+        const x = VB / 2 - w / 2 + state.offX, y = VB / 2 - h / 2 + state.offY;
+        img.setAttribute('x', x); img.setAttribute('y', y); img.setAttribute('width', w); img.setAttribute('height', h);
         img.setAttribute('transform', `rotate(${state.rot} ${x + w / 2} ${y + h / 2})`);
-        img.style.opacity = state.opacity;
-        img.style.mixBlendMode = state.blend;
+        img.style.opacity = state.opacity; img.style.mixBlendMode = state.blend;
         img.style.display = (state.visible && state.src) ? '' : 'none';
         const drawingMode = window.Editor && window.Editor.editor.enabled;
         img.style.cursor = (drawingMode || !state.visible || !state.src) ? 'default' : 'move';
         img.style.pointerEvents = (drawingMode || !state.visible || !state.src) ? 'none' : 'auto';
       }
-
       function syncUI() {
         if (!ui.scale) return;
         ui.scale.value = state.scale; $('val-bdScale').textContent = state.scale.toFixed(2);
@@ -512,34 +447,22 @@
         ui.x.value = state.offX; $('val-bdX').textContent = Math.round(state.offX);
         ui.y.value = state.offY; $('val-bdY').textContent = Math.round(state.offY);
         ui.rot.value = state.rot; $('val-bdRot').textContent = state.rot + '°';
-        ui.blend.value = state.blend;
-        ui.visible.checked = state.visible;
-        ui.export.checked = state.includeInExport;
+        ui.blend.value = state.blend; ui.visible.checked = state.visible; ui.export.checked = state.includeInExport;
       }
-
       function loadFromDataUrl(dataUrl) {
         const probe = new Image();
         probe.onload = () => {
-          state.src = dataUrl;
-          state.natW = probe.naturalWidth;
-          state.natH = probe.naturalHeight;
-          img.setAttribute('href', dataUrl);
-          img.setAttribute('xlink:href', dataUrl);
-          fit();
+          state.src = dataUrl; state.natW = probe.naturalWidth; state.natH = probe.naturalHeight;
+          img.setAttribute('href', dataUrl); img.setAttribute('xlink:href', dataUrl); fit();
         };
         probe.src = dataUrl;
       }
-
       function loadFile(file) {
         if (!file || !file.type.startsWith('image/')) return;
-        const reader = new FileReader();
-        reader.onload = () => loadFromDataUrl(reader.result);
-        reader.readAsDataURL(file);
+        const reader = new FileReader(); reader.onload = () => loadFromDataUrl(reader.result); reader.readAsDataURL(file);
       }
-
       function initDrag() {
         let dragging = false, startPt = null, startOff = null;
-
         img.addEventListener('pointerdown', (e) => {
           if (window.Editor && window.Editor.editor.enabled) return;
           if (!state.src || !state.visible) return;
@@ -547,22 +470,17 @@
           const ctm = $('mainSvg').getScreenCTM();
           startPt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
           startOff = { x: state.offX, y: state.offY };
-          img.setPointerCapture(e.pointerId);
-          e.preventDefault();
+          img.setPointerCapture(e.pointerId); e.preventDefault();
         });
-
         img.addEventListener('pointermove', (e) => {
           if (!dragging) return;
           const ctm = $('mainSvg').getScreenCTM();
           const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-          state.offX = startOff.x + (p.x - startPt.x);
-          state.offY = startOff.y + (p.y - startPt.y);
+          state.offX = startOff.x + (p.x - startPt.x); state.offY = startOff.y + (p.y - startPt.y);
           syncUI(); apply();
         });
-
         img.addEventListener('pointerup', () => { dragging = false; });
         img.addEventListener('pointercancel', () => { dragging = false; });
-
         img.addEventListener('wheel', (e) => {
           if (!state.src || !state.visible) return;
           if (window.Editor && window.Editor.editor.enabled) return;
@@ -571,17 +489,10 @@
           syncUI(); apply();
         }, { passive: false });
       }
-
       function init() {
-        img = $('backdropImage');
-        layer = $('backdropLayer');
+        img = $('backdropImage'); layer = $('backdropLayer');
         if (!img || !layer) return;
-
-        ui = {
-          scale: $('bdScale'), opacity: $('bdOpacity'), x: $('bdX'), y: $('bdY'),
-          rot: $('bdRot'), blend: $('bdBlend'), visible: $('bdVisible'), export: $('bdExport'),
-        };
-
+        ui = { scale: $('bdScale'), opacity: $('bdOpacity'), x: $('bdX'), y: $('bdY'), rot: $('bdRot'), blend: $('bdBlend'), visible: $('bdVisible'), export: $('bdExport') };
         ui.scale.addEventListener('input', () => { state.scale = parseFloat(ui.scale.value); $('val-bdScale').textContent = state.scale.toFixed(2); apply(); });
         ui.opacity.addEventListener('input', () => { state.opacity = parseFloat(ui.opacity.value); $('val-bdOpacity').textContent = state.opacity.toFixed(2); apply(); });
         ui.x.addEventListener('input', () => { state.offX = parseFloat(ui.x.value); $('val-bdX').textContent = Math.round(state.offX); apply(); });
@@ -590,31 +501,18 @@
         ui.blend.addEventListener('change', () => { state.blend = ui.blend.value; apply(); });
         ui.visible.addEventListener('change', () => { state.visible = ui.visible.checked; apply(); });
         ui.export.addEventListener('change', () => { state.includeInExport = ui.export.checked; });
-
         $('loadBtn').addEventListener('click', () => $('fileInput').click());
         $('fileInput').addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
         $('fitBtn').addEventListener('click', fit);
-
         const container = $('canvasContainer');
         container.addEventListener('dragover', (e) => { e.preventDefault(); container.classList.add('drag-over'); });
         container.addEventListener('dragleave', () => container.classList.remove('drag-over'));
-        container.addEventListener('drop', (e) => {
-          e.preventDefault();
-          container.classList.remove('drag-over');
-          if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
-        });
-
-        initDrag();
-        apply();
+        container.addEventListener('drop', (e) => { e.preventDefault(); container.classList.remove('drag-over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+        initDrag(); apply();
       }
-
       document.addEventListener('DOMContentLoaded', init);
       if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(init, 0);
-
-      window.Backdrop = {
-        state, apply,
-        shouldIncludeInExport: () => state.includeInExport && state.src && state.visible,
-      };
+      window.Backdrop = { state, apply, shouldIncludeInExport: () => state.includeInExport && state.src && state.visible };
     })();
   </script>
 
@@ -624,46 +522,30 @@
       'use strict';
       const NS = 'http://www.w3.org/2000/svg';
       const VB = 800;
-
       const editor = { points: [], enabled: false };
-
       function buildSmoothPath(points) {
         if (points.length < 2) return '';
         let d = `M ${points[0].x} ${points[0].y}`;
         for (let i = 0; i < points.length - 1; i++) {
-          const p0 = points[i > 0 ? i - 1 : i];
-          const p1 = points[i];
-          const p2 = points[i + 1];
-          const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
-          const cp1x = p1.x + (p2.x - p0.x) / 6;
-          const cp1y = p1.y + (p2.y - p0.y) / 6;
-          const cp2x = p2.x - (p3.x - p1.x) / 6;
-          const cp2y = p2.y - (p3.y - p1.y) / 6;
+          const p0 = points[i > 0 ? i - 1 : i], p1 = points[i], p2 = points[i + 1], p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+          const cp1x = p1.x + (p2.x - p0.x) / 6, cp1y = p1.y + (p2.y - p0.y) / 6;
+          const cp2x = p2.x - (p3.x - p1.x) / 6, cp2y = p2.y - (p3.y - p1.y) / 6;
           d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
         }
         return d;
       }
-
       function drawEditor() {
-        const svg = document.getElementById('mainSvg');
-        if (!svg) return;
+        const svg = document.getElementById('mainSvg'); if (!svg) return;
         let layer = document.getElementById('editorLayer');
-        if (!layer) {
-          layer = document.createElementNS(NS, 'g');
-          layer.setAttribute('id', 'editorLayer');
-          svg.appendChild(layer);
-        }
+        if (!layer) { layer = document.createElementNS(NS, 'g'); layer.setAttribute('id', 'editorLayer'); svg.appendChild(layer); }
         while (layer.firstChild) layer.removeChild(layer.firstChild);
-
         if (editor.points.length > 0) {
           const pixels = editor.points.map(p => ({ x: p.x * VB, y: p.y * VB }));
           if (pixels.length >= 2) {
             const path = document.createElementNS(NS, 'path');
             path.setAttribute('d', buildSmoothPath(pixels));
-            path.setAttribute('fill', 'none');
-            path.setAttribute('stroke', '#f59e0b');
-            path.setAttribute('stroke-width', '4');
-            path.setAttribute('stroke-dasharray', '10 6');
+            path.setAttribute('fill', 'none'); path.setAttribute('stroke', '#f59e0b');
+            path.setAttribute('stroke-width', '4'); path.setAttribute('stroke-dasharray', '10 6');
             layer.appendChild(path);
           }
           pixels.forEach((p, i) => {
@@ -678,10 +560,8 @@
           });
         }
       }
-
       function renderPointsList() {
-        const container = document.getElementById('bezierPointsList');
-        if (!container) return;
+        const container = document.getElementById('bezierPointsList'); if (!container) return;
         container.innerHTML = '';
         editor.points.forEach((pt, i) => {
           const div = document.createElement('div');
@@ -701,125 +581,96 @@
           container.appendChild(p);
         }
       }
-
       function handleCanvasClick(e) {
         if (!editor.enabled) return;
         const svg = document.getElementById('mainSvg');
         if (!svg || !svg.contains(e.target)) return;
         if (e.target.closest('.controls-panel')) return;
-
-        const ctm = svg.getScreenCTM();
-        if (!ctm) return;
+        const ctm = svg.getScreenCTM(); if (!ctm) return;
         const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
         const x = p.x / VB, y = p.y / VB;
         if (x < 0 || x > 1 || y < 0 || y > 1) return;
-
-        editor.points.push({ x, y });
-        renderPointsList(); drawEditor();
+        editor.points.push({ x, y }); renderPointsList(); drawEditor();
       }
-
       function resetEditor() { editor.points = []; renderPointsList(); drawEditor(); }
-
       function exportPoints() {
         const data = JSON.stringify(editor.points, null, 2);
-        console.log('Кривая (нормализованные координаты 0..1):', data);
+        console.log('Кривая (0..1):', data);
         alert('Точки выведены в консоль (F12).\n\n' + data);
       }
-
       function setEnabled(on) {
         editor.enabled = on;
-        const svg = document.getElementById('mainSvg');
-        if (svg) svg.classList.toggle('drawing-mode', on);
+        const svg = document.getElementById('mainSvg'); if (svg) svg.classList.toggle('drawing-mode', on);
         if (window.Backdrop) window.Backdrop.apply();
       }
-
       function init() {
         document.removeEventListener('click', handleCanvasClick);
         document.addEventListener('click', handleCanvasClick);
-
         const resetBtn = document.getElementById('bezierReset');
         if (resetBtn) { resetBtn.removeEventListener('click', resetEditor); resetBtn.addEventListener('click', resetEditor); }
-
         const exportBtn = document.getElementById('bezierExport');
         if (exportBtn) { exportBtn.removeEventListener('click', exportPoints); exportBtn.addEventListener('click', exportPoints); }
-
         const toggle = document.getElementById('bezierToggle');
         if (toggle) toggle.addEventListener('change', (e) => setEnabled(e.target.checked));
-
         renderPointsList(); drawEditor();
       }
-
       document.addEventListener('DOMContentLoaded', init);
       if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(init, 0);
       window.Editor = { editor, drawEditor, renderPointsList, resetEditor, exportPoints, setEnabled };
     })();
   </script>
 
-  <!-- СКРИПТ УПРАВЛЕНИЯ ИНТЕРФЕЙСОМ -->
+  <!-- СКРИПТ УПРАВЛЕНИЯ ИНТЕРФЕЙСОМ (ползунки по SPECS Лумиса) -->
   <script>
     const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
     const inputRefs = {};
-    function render() {
-      if (window.Head) window.Head.update(baseGeometry);
+    function render() { if (window.Head) window.Head.update(baseGeometry); }
+    function fmt(key, v) {
+      const s = window.Head.SPECS[key];
+      return s.unit ? `${Math.round(v)}${s.unit}` : v.toFixed(2);
     }
-
     function createControls() {
       const container = document.getElementById('controlsList');
-      const params = window.Head.getParams();
-      for (const [key, defaultValue] of Object.entries(params)) {
+      const SPECS = window.Head.SPECS;
+      for (const key in SPECS) {
+        const p = SPECS[key];
         const group = document.createElement('div'); group.className = 'control-group';
         const label = document.createElement('label');
-        const displayName = key === 'rotation' ? 'Вращение (Rotation)' : key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase());
-        const displayValue = key === 'rotation' ? `${defaultValue}°` : defaultValue.toFixed(2);
-        label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${displayValue}</span>`;
+        label.innerHTML = `${p.label}: <span class="value-display" id="val-${key}">${fmt(key, p.def)}</span>`;
         const input = document.createElement('input'); input.type = 'range';
-        if (key === 'rotation') { input.min = -180; input.max = 180; input.step = 1; }
-        else if (key.includes('Mul')) { input.min = 0.1; input.max = 2.0; input.step = 0.01; }
-        else if (key.includes('Width') || key.includes('Length') || key.includes('Height')) { input.min = 0.0; input.max = 1.0; input.step = 0.01; }
-        else { input.min = -1.0; input.max = 1.0; input.step = 0.01; }
-        input.value = defaultValue; inputRefs[key] = input;
+        input.min = p.min; input.max = p.max; input.step = p.step; input.value = p.def;
+        inputRefs[key] = input;
         input.addEventListener('input', (e) => {
           const newVal = parseFloat(e.target.value);
-          document.getElementById(`val-${key}`).textContent = key === 'rotation' ? `${newVal}°` : newVal.toFixed(2);
+          document.getElementById(`val-${key}`).textContent = fmt(key, newVal);
           window.Head.setParams({ [key]: newVal });
           window.Head.update(baseGeometry);
         });
         group.appendChild(label); group.appendChild(input); container.appendChild(group);
       }
     }
-
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls(); render();
-
       document.getElementById('resetBtn').addEventListener('click', () => {
         window.Head.resetParams();
-        const newParams = window.Head.getParams();
-        for (const [key, value] of Object.entries(newParams)) {
-          if (inputRefs[key]) {
-            inputRefs[key].value = value;
-            document.getElementById(`val-${key}`).textContent = key === 'rotation' ? `${value}°` : value.toFixed(2);
-          }
+        const np = window.Head.getParams();
+        for (const key in inputRefs) {
+          inputRefs[key].value = np[key];
+          document.getElementById(`val-${key}`).textContent = fmt(key, np[key]);
         }
         render();
       });
-
       document.getElementById('exportBtn').addEventListener('click', () => {
         const geo = window.Head.lastGeometry;
         console.log('Экспорт lastGeometry:', JSON.parse(JSON.stringify(geo)));
         alert('Данные lastGeometry выведены в консоль разработчика (F12)');
       });
-
       document.getElementById('downloadBtn').addEventListener('click', () => {
         const svg = document.getElementById('mainSvg');
         const includeBackdrop = window.Backdrop && window.Backdrop.shouldIncludeInExport();
-
         const clone = svg.cloneNode(true);
-        if (!includeBackdrop) {
-          const bd = clone.querySelector('#backdropLayer');
-          if (bd) bd.remove();
-        }
-
+        if (!includeBackdrop) { const bd = clone.querySelector('#backdropLayer'); if (bd) bd.remove(); }
         const serializer = new XMLSerializer();
         let source = serializer.serializeToString(clone);
         if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
