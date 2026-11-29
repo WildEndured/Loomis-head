@@ -220,10 +220,10 @@
         <div class="legend-title">Индекс и легенда:</div>
         <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Горизонтальные направляющие</div>
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка (статичная)</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Точки прикрепления челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Угловые точки челюсти</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Точки прикрепления челюсти (уровень ушей)</div>
+        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Угловые точки челюсти (выступают в стороны)</div>
         <div class="legend-item"><div class="dot" style="background:#16a34a"></div> <b>L4:</b> Уровень подбородка</div>
-        <div class="legend-item" style="margin-top:0.5rem; font-style:italic; color:#6b7280;">💡 Череп остается круглым. Вращается только нижняя челюсть.</div>
+        <div class="legend-item" style="margin-top:0.5rem; font-style:italic; color:#6b7280;">💡 Форма челюсти как на анатомическом референсе: U-форма в анфас, L-форма в профиль.</div>
       </div>
     </div>
   </div>
@@ -250,10 +250,10 @@
         widthMul: 1.0,
         radiusMul: 1.0,
         chinHeightShift: 0,
-        chinWidth: 0.10,
-        jawAttach: 0.20,
-        jawLength: 0.35,
-        jawAngleWidth: -0.30,
+        chinWidth: 0.08,
+        jawAttach: 0.0,
+        jawLength: 0.40,
+        jawAngleWidth: 0.35,
       };
 
       const DEFAULT_PARAMS = Object.freeze({ ...params });
@@ -321,14 +321,17 @@
         }
 
         let chinHalf = (params.chinWidth * headH) / 2;
-        const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
+        const chinHalfMax = Math.max(rx * 0.5, headH * 0.05);
         if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
 
         const chinLeftX = cx - chinHalf;
         const chinRightX = cx + chinHalf;
 
+        // Точки крепления челюсти — на уровне "ушей" (середина эллипса по вертикали)
         const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
         const baseTheta = Math.asin(attachRatio);
+
+        // Угол челюсти выступает НАРУЖУ (шире точки крепления)
         const angleDX = params.jawAngleWidth * rx;
 
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
@@ -336,16 +339,23 @@
         const jawDY = jawLen * headH;
 
         function getJawSide(sign) {
+          // Точка крепления на эллипсе (уровень уха)
           const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
-          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
-          const angleY = attachY + jawDY;
+
+          // Угол челюсти: ниже точки крепления и ВЫСТУПАЕТ в сторону
+          const angleX = attachX + sign * angleDX;
+          const angleY = attachY + jawDY * 0.7;
+
+          // Подбородок: на уровне L4, уже чем угол
+          const chinX = sign === 1 ? chinRightX : chinLeftX;
+          const chinY = l4;
 
           return {
             attach: { x: attachX, y: attachY },
             angle: { x: angleX, y: angleY },
-            chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 },
+            chin: { x: chinX, y: chinY },
           };
         }
 
@@ -360,7 +370,7 @@
           jaw: { right, left }
         };
 
-        // 3D-проекция ТОЛЬКО для челюсти (эллипс остается статичным)
+        // 3D-проекция для челюсти
         const rotRad = (params.rotation * Math.PI) / 180;
         const cos = Math.cos(rotRad);
         const sin = Math.sin(rotRad);
@@ -371,23 +381,23 @@
           return cx + (x3d * cos) + (z3d * sin);
         };
 
-        // Точки крепления на черепе (z = 0)
+        // Точки крепления (z = 0, на поверхности черепа)
         const r_attach_x3d = right.attach.x - cx;
         const r_attach_z3d = 0;
         const l_attach_x3d = left.attach.x - cx;
         const l_attach_z3d = 0;
 
-        // Углы челюсти (z = rz * 0.6)
+        // Углы челюсти (z = rz * 0.5, чуть впереди)
         const r_angle_x3d = right.angle.x - cx;
-        const r_angle_z3d = rz * 0.6;
+        const r_angle_z3d = rz * 0.5;
         const l_angle_x3d = left.angle.x - cx;
-        const l_angle_z3d = rz * 0.6;
+        const l_angle_z3d = rz * 0.5;
 
-        // Подбородок (z = rz * 0.9)
+        // Подбородок (z = rz * 0.85, максимально впереди)
         const r_chin_x3d = chinRightX - cx;
-        const r_chin_z3d = rz * 0.9;
+        const r_chin_z3d = rz * 0.85;
         const l_chin_x3d = chinLeftX - cx;
-        const l_chin_z3d = rz * 0.9;
+        const l_chin_z3d = rz * 0.85;
 
         const proj_r_attach_x = projectX(r_attach_x3d, r_attach_z3d);
         const proj_r_angle_x = projectX(r_angle_x3d, r_angle_z3d);
@@ -461,7 +471,7 @@
         const rotInfo = h.rotationInfo;
         const r = h.jaw;
 
-        // Эллипс черепа остается СТАТИЧНЫМ (без изменений)
+        // Эллипс черепа — статичный круг
         headGroup.appendChild(svgEl('ellipse', {
           cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry,
           fill: 'none', stroke: '#1f2937', 'stroke-width': 3
@@ -488,9 +498,11 @@
           });
         }
 
+        // Дальняя сторона (сзади)
         const backSide = rotInfo.isRightLeading ? 'left' : 'right';
         headGroup.appendChild(drawJawSide(backSide, false));
 
+        // Линия подбородка
         const chinOpacity = Math.max(0.3, Math.abs(Math.cos((params.rotation * Math.PI) / 180)));
         headGroup.appendChild(svgEl('line', {
           x1: r.chinLeft.x, y1: h.chinY,
@@ -499,9 +511,11 @@
           'stroke-opacity': chinOpacity
         }));
 
+        // Ближняя сторона (спереди)
         const frontSide = rotInfo.isRightLeading ? 'right' : 'left';
         headGroup.appendChild(drawJawSide(frontSide, true));
 
+        // Точки-маркеры
         const mR = h.headH * 0.012;
         const points = [
           { p: r.attachRight, color: '#2563eb', isFront: rotInfo.isRightLeading },
