@@ -228,7 +228,6 @@
     </div>
   </div>
 
-  <!-- ВСТРОЕННЫЙ МОДУЛЬ HEAD.JS -->
   <script>
     (function () {
       'use strict';
@@ -245,7 +244,7 @@
       const MIN_GAP_L4_L5 = 0.05;
 
       const params = {
-        rotation: 0, // Угол поворота от -180 до 180
+        rotation: 0,
         topShift: 0,
         bottomShift: 0,
         widthMul: 1.0,
@@ -300,7 +299,6 @@
         const cx = geo.centerX;
         const bottomY = topY + headH;
 
-        // 1. Расчет базовой фронтальной геометрии (как в оригинале)
         let l0 = topY + L0_BASE * headH + params.topShift * headH;
         let l3 = topY + L3_BASE * headH + params.bottomShift * headH;
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
@@ -362,44 +360,33 @@
           jaw: { right, left }
         };
 
-        // 2. 3D-проекция для 2.5D вращения
         const rotRad = (params.rotation * Math.PI) / 180;
         const cos = Math.cos(rotRad);
         const sin = Math.sin(rotRad);
 
-        // Глубина головы (ось Z). Череп примерно на 15% уже в глубину, чем в ширину.
         const rz = baseHead.rx * 0.85;
 
-        // Функция проекции 3D точки (x, z) на 2D экран по оси X
-        // x: влево(-) / вправо(+)
-        // z: назад(-) / вперед(+)
         const projectX = (x3d, z3d) => {
           return baseHead.cx + (x3d * cos) + (z3d * sin);
         };
 
-        // Ширина черепа с учетом перспективного сокращения (минимум 25% чтобы не исчезал)
         const currentRx = (baseHead.rx * 0.75 * Math.abs(cos)) + (baseHead.rx * 0.25);
 
-        // Определяем 3D-координаты точек на основе их фронтального положения
-        // Точки крепления на черепе находятся примерно на "экваторе" глубины (z = 0)
         const r_attach_x3d = baseHead.jaw.right.attach.x - cx;
         const r_attach_z3d = 0;
         const l_attach_x3d = baseHead.jaw.left.attach.x - cx;
         const l_attach_z3d = 0;
 
-        // Углы челюсти выступают вперед (положительный Z)
         const r_angle_x3d = baseHead.jaw.right.angle.x - cx;
         const r_angle_z3d = rz * 0.6;
         const l_angle_x3d = baseHead.jaw.left.angle.x - cx;
         const l_angle_z3d = rz * 0.6;
 
-        // Подбородок выступает сильнее всего (максимальный Z)
         const r_chin_x3d = baseHead.chinRightX - cx;
         const r_chin_z3d = rz * 0.9;
         const l_chin_x3d = baseHead.chinLeftX - cx;
         const l_chin_z3d = rz * 0.9;
 
-        // Проецируем координаты
         const proj_r_attach_x = projectX(r_attach_x3d, r_attach_z3d);
         const proj_r_angle_x = projectX(r_angle_x3d, r_angle_z3d);
         const proj_r_chin_x = projectX(r_chin_x3d, r_chin_z3d);
@@ -408,14 +395,12 @@
         const proj_l_angle_x = projectX(l_angle_x3d, l_angle_z3d);
         const proj_l_chin_x = projectX(l_chin_x3d, l_chin_z3d);
 
-        // Определение видимости для порядка отрисовки (Z-sorting)
-        // Если sin > 0, правая сторона лица поворачивается к зрителю
         const isRightLeading = sin > 0;
-        const frontVisibility = Math.max(0.2, Math.abs(cos)); 
+        const frontVisibility = Math.max(0.2, Math.abs(cos));
 
         return {
           ...baseHead,
-          rx: currentRx, // Перезаписываем ширину эллипса с учетом поворота
+          rx: currentRx,
           jaw: {
             attachRight: { x: proj_r_attach_x, y: baseHead.jaw.right.attach.y },
             angleRight: { x: proj_r_angle_x, y: baseHead.jaw.right.angle.y },
@@ -476,13 +461,11 @@
         const rotInfo = h.rotationInfo;
         const r = h.jaw;
 
-        // 1. Черепная коробка (с учетом сужения при повороте)
         headGroup.appendChild(svgEl('ellipse', {
-          cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, 
+          cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry,
           fill: 'none', stroke: '#1f2937', 'stroke-width': 3
         }));
 
-        // Вспомогательная функция для отрисовки стороны челюсти
         function drawJawSide(side, isFront) {
           const pts = side === 'right'
             ? `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`
@@ -504,12 +487,9 @@
           });
         }
 
-        // 2. Рисуем "дальнюю" сторону челюсти первой (чтобы она была позади)
         const backSide = rotInfo.isRightLeading ? 'left' : 'right';
         headGroup.appendChild(drawJawSide(backSide, false));
 
-        // 3. Линия подбородка. 
-        // При повороте в профиль (90°) ее длина стремится к 0, прозрачность уменьшается.
         const chinOpacity = Math.max(0.3, Math.abs(Math.cos((params.rotation * Math.PI) / 180)));
         headGroup.appendChild(svgEl('line', {
           x1: r.chinLeft.x, y1: h.chinY,
@@ -518,11 +498,9 @@
           'stroke-opacity': chinOpacity
         }));
 
-        // 4. Рисуем "ближнюю" сторону челюсти последней (чтобы она перекрывала дальнюю)
         const frontSide = rotInfo.isRightLeading ? 'right' : 'left';
         headGroup.appendChild(drawJawSide(frontSide, true));
 
-        // 5. Точки (маркеры)
         const mR = h.headH * 0.012;
         const points = [
           { p: r.attachRight, color: '#2563eb', isFront: rotInfo.isRightLeading },
@@ -531,7 +509,6 @@
           { p: r.angleLeft, color: '#dc2626', isFront: !rotInfo.isRightLeading },
         ];
 
-        // Сначала рисуем точки дальней стороны (бледные)
         for (const pt of points) {
           if (!pt.isFront) {
             headGroup.appendChild(svgEl('circle', {
@@ -540,7 +517,7 @@
             }));
           }
         }
-        // Затем рисуем точки ближней стороны (яркие, с белой обводкой для контраста)
+
         for (const pt of points) {
           if (pt.isFront) {
             headGroup.appendChild(svgEl('circle', {
@@ -590,7 +567,6 @@
     })();
   </script>
 
-  <!-- СКРИПТ УПРАВЛЕНИЯ ИНТЕРФЕЙСОМ -->
   <script>
     const baseGeometry = {
       centerX: 400,
@@ -621,7 +597,7 @@
 
         const input = document.createElement('input');
         input.type = 'range';
-        
+
         if (key === 'rotation') {
           input.min = -180; input.max = 180; input.step = 1;
         } else if (key.includes('Mul')) {
@@ -631,7 +607,7 @@
         } else {
           input.min = -1.0; input.max = 1.0; input.step = 0.01;
         }
-        
+
         input.value = defaultValue;
         inputRefs[key] = input;
 
@@ -681,17 +657,17 @@
         const svg = document.getElementById('mainSvg');
         const serializer = new XMLSerializer();
         let source = serializer.serializeToString(svg);
-        
+
         if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
           source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
         }
         if (!source.match(/^<svg[^>]+xmlns:xlink="http\:\/\/www\.w3\.org\/1999\/xlink"/)) {
           source = source.replace(/^<svg/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
         }
-        
+
         source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
         const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
-        
+
         const link = document.createElement("a");
         link.href = url;
         link.download = "head_geometry_2.5d.svg";
