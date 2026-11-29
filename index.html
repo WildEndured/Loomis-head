@@ -3,431 +3,540 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3D Голова из 2D профиля (360°)</title>
+  <title>Генератор геометрии головы (SVG)</title>
   <style>
     :root {
-      --bg: #121214;
-      --surface: #1e1e24;
-      --text: #e1e1e6;
-      --accent: #8257e5;
-      --accent-hover: #9466ff;
+      --bg-color: #f4f6f8;
+      --panel-bg: #ffffff;
+      --text-color: #1f2937;
+      --accent-color: #2563eb;
+      --border-color: #e5e7eb;
     }
-    body { margin: 0; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; }
-    
-    #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; cursor: grab; }
-    #canvas-container:active { cursor: grabbing; }
-    
-    #svg-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-    
-    #ui-panel {
-      position: absolute; top: 20px; right: 20px; width: 320px;
-      background: var(--surface); padding: 24px; border-radius: 16px;
-      z-index: 10; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-      max-height: calc(100vh - 40px); overflow-y: auto;
-      border: 1px solid rgba(255,255,255,0.05);
-    }
-    #ui-panel::-webkit-scrollbar { width: 6px; }
-    #ui-panel::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
 
-    h3 { margin: 0 0 20px 0; font-size: 18px; font-weight: 600; color: #fff; }
-    
-    .control-group { margin-bottom: 18px; }
-    .control-group label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: #a8a8b3; }
-    .control-group label span { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
-    
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border-color);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .main-layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem;
+      background-color: #eef1f5;
+      background-image: 
+        linear-gradient(45deg, #e2e6ea 25%, transparent 25%), 
+        linear-gradient(-45deg, #e2e6ea 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #e2e6ea 75%), 
+        linear-gradient(-45deg, transparent 75%, #e2e6ea 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    svg {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .controls-panel {
+      width: 320px;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--border-color);
+      padding: 1.5rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      flex-shrink: 0;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .control-group label {
+      font-size: 0.875rem;
+      font-weight: 500;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .control-group .value-display {
+      color: var(--accent-color);
+      font-family: monospace;
+    }
+
     input[type="range"] {
-      width: 100%; height: 6px; background: #323238; border-radius: 3px; outline: none; -webkit-appearance: none;
+      width: 100%;
+      cursor: pointer;
     }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 16px; height: 16px; background: var(--accent); border-radius: 50%; cursor: pointer;
-      transition: transform 0.1s;
-    }
-    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
 
     .btn {
-      width: 100%; padding: 12px; background: var(--accent); color: white;
-      border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;
-      transition: background 0.2s; margin-top: 8px;
+      padding: 0.6rem 1rem;
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-top: 0.5rem;
     }
-    .btn:hover { background: var(--accent-hover); }
-    .btn-secondary { background: #323238; margin-top: 12px; }
-    .btn-secondary:hover { background: #43434d; }
 
-    .file-input { display: none; }
-    .file-label {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 14px; background: rgba(130, 87, 229, 0.1); border: 2px dashed var(--accent);
-      border-radius: 8px; text-align: center; cursor: pointer; font-size: 14px; font-weight: 500;
-      transition: all 0.2s;
+    .btn:hover {
+      background-color: #1d4ed8;
     }
-    .file-label:hover { background: rgba(130, 87, 229, 0.2); }
 
-    .hints {
-      margin-top: 24px; padding-top: 16px; border-top: 1px solid #323238;
-      font-size: 12px; color: #737380; line-height: 1.6;
+    .btn-secondary {
+      background-color: #6b7280;
     }
-    .hints b { color: #a8a8b3; }
+    .btn-secondary:hover {
+      background-color: #4b5563;
+    }
+
+    .legend {
+      margin-top: auto;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-color);
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    @media (max-width: 768px) {
+      .main-layout {
+        flex-direction: column;
+      }
+      .controls-panel {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--border-color);
+        max-height: 40vh;
+      }
+    }
   </style>
-
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-    }
-  }
-  </script>
 </head>
 <body>
 
-<div id="canvas-container"></div>
+  <header>
+    <h1>Генератор геометрии головы</h1>
+    <button class="btn btn-secondary" id="exportBtn">Консоль: lastGeometry</button>
+  </header>
 
-<svg id="svg-overlay" xmlns="http://www.w3.org/2000/svg">
-  <g id="headGridLayer"></g>
-  <g id="headGroup"></g>
-</svg>
+  <div class="main-layout">
+    <div class="canvas-container">
+      <svg id="mainSvg" width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+        <g id="headsLayer">
+          <g id="headGroup"></g>
+        </g>
+      </svg>
+    </div>
 
-<div id="ui-panel">
-  <h3>🎨 Настройки 3D головы</h3>
-  
-  <div class="control-group">
-    <label class="file-label">
-      📁 Загрузить 2D изображение (анфас)
-      <input type="file" id="image-upload" class="file-input" accept="image/*">
-    </label>
+    <div class="controls-panel" id="controlsPanel">
+      <h3>Параметры</h3>
+      <div id="controlsList"></div>
+      <button class="btn" id="resetBtn">Сбросить параметры</button>
+      
+      <div class="legend">
+        <strong>Легенда сетки:</strong>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> Точки прикрепления челюсти</div>
+        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> Угловые точки челюсти</div>
+      </div>
+    </div>
   </div>
 
-  <div class="control-group">
-    <label>Ширина головы <span id="val-widthMul">1.00</span></label>
-    <input type="range" id="widthMul" min="0.5" max="1.5" step="0.01" value="1.0">
-  </div>
-  <div class="control-group">
-    <label>Сдвиг верха <span id="val-topShift">0.00</span></label>
-    <input type="range" id="topShift" min="-0.2" max="0.2" step="0.01" value="0">
-  </div>
-  <div class="control-group">
-    <label>Сдвиг низа (череп) <span id="val-bottomShift">0.00</span></label>
-    <input type="range" id="bottomShift" min="-0.2" max="0.2" step="0.01" value="0">
-  </div>
-  <div class="control-group">
-    <label>Ширина подбородка <span id="val-chinWidth">0.10</span></label>
-    <input type="range" id="chinWidth" min="0.05" max="0.20" step="0.01" value="0.10">
-  </div>
-  <div class="control-group">
-    <label>Длина челюсти <span id="val-jawLength">0.35</span></label>
-    <input type="range" id="jawLength" min="0.1" max="0.6" step="0.01" value="0.35">
-  </div>
-  <div class="control-group">
-    <label>Угол скулы/челюсти <span id="val-jawAngleWidth">-0.30</span></label>
-    <input type="range" id="jawAngleWidth" min="-0.5" max="0.0" step="0.01" value="-0.30">
-  </div>
+  <!-- ВСТРОЕННЫЙ МОДУЛЬ HEAD.JS -->
+  <script>
+    (function () {
+      'use strict';
 
-  <button class="btn btn-secondary" id="reset-btn">↺ Сбросить параметры</button>
+      const NS = 'http://www.w3.org/2000/svg';
 
-  <div class="hints">
-    <b>🖱️ Левая кнопка:</b> Вращение на 360°<br>
-    <b>🖱️ Правая кнопка:</b> Перемещение<br>
-    <b>🖱️ Колесо:</b> Приближение / Отдаление<br>
-    <br>
-    <i>💡 Совет: Загрузите ваше 2D-изображение и подберите ползунки так, чтобы 3D-форма совпала с пропорциями вашего рисунка. Зелёный контур в углу показывает текущий 2D-профиль.</i>
-  </div>
-</div>
+      const L0_BASE = 0 / 5;
+      const L3_BASE = 3 / 5;
+      const L4_BASE = 4 / 5;
+      const L5_BASE = 5 / 5;
 
-<script type="module">
-  import * as THREE from 'three';
-  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      const MIN_GAP_L0_L3 = 0.5;
+      const MIN_GAP_L3_L4 = 0.05;
+      const MIN_GAP_L4_L5 = 0.05;
 
-  // ==========================================
-  // 1. ЛОГИКА HEAD.JS (Ваша адаптивная версия)
-  // ==========================================
-  const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
-  const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
+      const params = {
+        topShift: 0,
+        bottomShift: 0,
+        widthMul: 1.0,
+        radiusMul: 1.0,
 
-  const params = {
-    topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-    chinHeightShift: 0, chinWidth: 0.10,
-    jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-  };
-  const DEFAULT_PARAMS = { ...params };
+        chinHeightShift: 0,
+        chinWidth: 0.10,
 
-  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-  function computeHead(geo) {
-    const headH = geo.headHeight;
-    const topY = geo.topY;
-    const cx = geo.centerX;
-    const bottomY = topY + headH;
-
-    let l0 = topY + L0_BASE * headH + params.topShift * headH;
-    let l3 = topY + L3_BASE * headH + params.bottomShift * headH;
-    if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
-      const mid = (l0 + l3) / 2;
-      l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
-      l3 = mid + (MIN_GAP_L0_L3 * headH) / 2;
-    }
-
-    const cy = (l0 + l3) / 2;
-    const ry = ((l3 - l0) / 2) * params.radiusMul;
-    const rx = ry * params.widthMul;
-
-    let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
-    const l4Min = l3 + MIN_GAP_L3_L4 * headH;
-    const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
-    if (l4 < l4Min) l4 = l4Min;
-    if (l4 > l4Max) l4 = l4Max;
-
-    let chinHalf = (params.chinWidth * headH) / 2;
-    const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
-    if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
-
-    const chinLeftX = cx - chinHalf;
-    const chinRightX = cx + chinHalf;
-
-    const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
-    const baseTheta = Math.asin(attachRatio);
-    const angleDX = params.jawAngleWidth * rx;
-    const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
-    const jawLen = Math.min(params.jawLength, maxJawLen);
-    const jawDY = jawLen * headH;
-
-    function getJawSide(sign) {
-      const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
-      const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
-      const attachY = cy + ry * Math.sin(theta);
-      const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
-      const angleY = attachY + jawDY;
-      return {
-        attach: { x: attachX, y: attachY },
-        angle: { x: angleX, y: angleY },
-        chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 },
+        jawAttach: 0.20,
+        jawLength: 0.35,
+        jawAngleWidth: -0.30,
       };
-    }
 
-    const right = getJawSide(1);
-    const left = getJawSide(-1);
+      const DEFAULT_PARAMS = Object.freeze({ ...params });
 
-    return {
-      headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry,
-      chinY: l4, chinLeftX, chinRightX,
-      jaw: {
-        attachRight: right.attach, attachLeft: left.attach,
-        angleRight: right.angle, angleLeft: left.angle,
-        chinRight: right.chin, chinLeft: left.chin,
-      },
+      let els = null;
+
+      function ensureDom() {
+        if (els) return els;
+        const headGroup = document.getElementById('headGroup');
+        const headsLayer = document.getElementById('headsLayer');
+        if (!headGroup || !headsLayer) return null;
+
+        let grid = document.getElementById('headGridLayer');
+        if (!grid) {
+          grid = document.createElementNS(NS, 'g');
+          grid.setAttribute('id', 'headGridLayer');
+          grid.setAttribute('class', 'no-export');
+          headsLayer.appendChild(grid);
+        }
+
+        els = { headGroup, headsLayer, grid };
+        return els;
+      }
+
+      function clear(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function svgEl(name, attrs) {
+        const node = document.createElementNS(NS, name);
+        if (attrs) {
+          for (const k in attrs) node.setAttribute(k, attrs[k]);
+        }
+        return node;
+      }
+
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+      }
+
+      function computeHead(geo) {
+        const headH = geo.headHeight;
+        const topY = geo.topY;
+        const cx = geo.centerX;
+        const bottomY = topY + headH;
+
+        // L0 / L3
+        let l0 = topY + L0_BASE * headH + params.topShift * headH;
+        let l3 = topY + L3_BASE * headH + params.bottomShift * headH;
+        if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
+          const mid = (l0 + l3) / 2;
+          l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
+          l3 = mid + (MIN_GAP_L0_L3 * headH) / 2;
+        }
+
+        const cy = (l0 + l3) / 2;
+        const ry = ((l3 - l0) / 2) * params.radiusMul;
+        const rx = ry * params.widthMul;
+
+        // L4
+        let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
+        const l4Min = l3 + MIN_GAP_L3_L4 * headH;
+        const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
+        if (l4 < l4Min) l4 = l4Min;
+        if (l4 > l4Max) l4 = l4Max;
+        if (l4Min > l4Max) {
+          l4 = Math.max(l4Min, (l3 + bottomY) / 2);
+        }
+
+        let chinHalf = (params.chinWidth * headH) / 2;
+        const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
+        if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
+
+        const chinLeftX = cx - chinHalf;
+        const chinRightX = cx + chinHalf;
+
+        // --- ЧЕЛЮСТЬ ---
+        const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
+        const baseTheta = Math.asin(attachRatio);
+
+        const angleDX = params.jawAngleWidth * rx;
+
+        const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
+        const jawLen = Math.min(params.jawLength, maxJawLen);
+        const jawDY = jawLen * headH;
+
+        function getJawSide(sign) {
+          const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
+
+          const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
+          const attachY = cy + ry * Math.sin(theta);
+
+          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
+          const angleY = attachY + jawDY;
+
+          return {
+            attach: { x: attachX, y: attachY },
+            angle: { x: angleX, y: angleY },
+            chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 },
+          };
+        }
+
+        const right = getJawSide(1);
+        const left = getJawSide(-1);
+
+        return {
+          headH, topY, bottomY, cx,
+          l0, l3, l4,
+          cy, rx, ry,
+          chinY: l4,
+          chinLeftX, chinRightX,
+          jaw: {
+            attachRight: right.attach,
+            attachLeft: left.attach,
+            angleRight: right.angle,
+            angleLeft: left.angle,
+            chinRight: right.chin,
+            chinLeft: left.chin,
+          },
+        };
+      }
+
+      function drawGrid(h) {
+        const { grid } = els;
+        clear(grid);
+
+        const lineX1 = h.cx - h.headH * 0.75;
+        const lineX2 = h.cx + h.headH * 0.75;
+
+        const lines = [
+          { y: h.l0, label: 'L0' },
+          { y: h.l0 + (h.l3 - h.l0) / 3, label: 'L1' },
+          { y: h.l0 + (2 * (h.l3 - h.l0)) / 3, label: 'L2' },
+          { y: h.l3, label: 'L3' },
+          { y: h.l4, label: 'L4' },
+          { y: h.topY + L5_BASE * h.headH, label: 'L5' },
+        ];
+
+        for (const { y, label } of lines) {
+          grid.appendChild(svgEl('line', {
+            x1: lineX1, x2: lineX2, y1: y, y2: y,
+            stroke: '#9aa0a6', 'stroke-width': 2,
+            'stroke-dasharray': '16 12',
+          }));
+          const t = svgEl('text', {
+            x: lineX1 - 12, y: y + 8,
+            'text-anchor': 'end',
+            'font-size': 28,
+            'font-family': 'system-ui, sans-serif',
+            fill: '#9aa0a6',
+          });
+          t.textContent = label;
+          grid.appendChild(t);
+        }
+
+        grid.appendChild(svgEl('line', {
+          x1: h.cx, x2: h.cx,
+          y1: h.topY, y2: h.bottomY,
+          stroke: '#c0c4c9', 'stroke-width': 2,
+          'stroke-dasharray': '8 12',
+        }));
+
+        const mR = h.headH * 0.012;
+        const points = [
+          { p: h.jaw.attachRight, color: '#2563eb' },
+          { p: h.jaw.attachLeft, color: '#2563eb' },
+          { p: h.jaw.angleRight, color: '#dc2626' },
+          { p: h.jaw.angleLeft, color: '#dc2626' },
+        ];
+        for (const { p, color } of points) {
+          grid.appendChild(svgEl('circle', {
+            cx: p.x, cy: p.y, r: mR,
+            fill: color, opacity: 0.85,
+          }));
+        }
+      }
+
+      function drawHead(h) {
+        const { headGroup } = els;
+        clear(headGroup);
+
+        headGroup.appendChild(svgEl('ellipse', {
+          cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none',
+        }));
+
+        headGroup.appendChild(svgEl('line', {
+          x1: h.chinLeftX, y1: h.chinY,
+          x2: h.chinRightX, y2: h.chinY,
+          fill: 'none',
+        }));
+
+        const r = h.jaw;
+
+        headGroup.appendChild(svgEl('polyline', {
+          points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`,
+          fill: 'none',
+        }));
+
+        headGroup.appendChild(svgEl('polyline', {
+          points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`,
+          fill: 'none',
+        }));
+      }
+
+      function update(geo) {
+        if (!ensureDom()) return;
+        if (!geo || !Number.isFinite(geo.headHeight) || !Number.isFinite(geo.centerX)) return;
+        const h = computeHead(geo);
+        if (window.Head) window.Head.lastGeometry = h;
+        drawGrid(h);
+        drawHead(h);
+      }
+
+      function getParams() { return { ...params }; }
+
+      function setParams(patch) {
+        if (!patch) return;
+        for (const k in params) {
+          if (typeof patch[k] === 'number' && isFinite(patch[k])) {
+            params[k] = patch[k];
+          }
+        }
+      }
+
+      function resetParams() {
+        Object.assign(params, DEFAULT_PARAMS);
+      }
+
+      window.Head = {
+        update,
+        getParams,
+        setParams,
+        resetParams,
+        DEFAULT_PARAMS,
+        lastGeometry: null,
+      };
+    })();
+  </script>
+
+  <!-- СКРИПТ УПРАВЛЕНИЯ ИНТЕРФЕЙСОМ -->
+  <script>
+    const baseGeometry = {
+      centerX: 400,
+      topY: 150,
+      headHeight: 500
     };
-  }
 
-  // ==========================================
-  // 2. THREE.JS СЦЕНА
-  // ==========================================
-  const container = document.getElementById('canvas-container');
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x121214);
+    const inputRefs = {};
 
-  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 0, 9);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  container.appendChild(renderer.domElement);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.05;
-  controls.minDistance = 4;
-  controls.maxDistance = 15;
-
-  // Освещение (схема из 3 источников для объёма)
-  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-  
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
-  keyLight.position.set(5, 5, 5);
-  scene.add(keyLight);
-  
-  const fillLight = new THREE.DirectionalLight(0x8257e5, 0.3);
-  fillLight.position.set(-5, 0, 5);
-  scene.add(fillLight);
-  
-  const backLight = new THREE.DirectionalLight(0xffffff, 0.4);
-  backLight.position.set(0, 5, -5);
-  scene.add(backLight);
-
-  let headMesh = null;
-  let headTexture = null;
-
-  const material = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.7,
-    metalness: 0.1,
-    side: THREE.DoubleSide,
-  });
-
-  function update3DHead() {
-    // Базовая геометрия: высота 4 единицы, центр в 0
-    const geo = { headHeight: 4, topY: -2, centerX: 0 };
-    const h = computeHead(geo);
-
-    // Формируем профиль правой половины головы для LatheGeometry
-    const pts = [];
-    const cx = h.cx;
-
-    // 1. Верхняя центральная точка
-    pts.push(new THREE.Vector2(0, -h.topY));
-    // 2. Верх эллипса
-    pts.push(new THREE.Vector2(0, -(h.cy - h.ry)));
-
-    // 3. Правая сторона эллипса до точки прикрепления челюсти
-    const cosTheta = (h.jaw.attachRight.x - cx) / h.rx;
-    const sinTheta = (h.jaw.attachRight.y - h.cy) / h.ry;
-    const theta = Math.atan2(sinTheta, cosTheta);
-    
-    const steps = 24;
-    for (let i = 1; i <= steps; i++) {
-      const t = -Math.PI / 2 + (theta + Math.PI / 2) * (i / steps);
-      const x = h.rx * Math.cos(t);
-      const y = h.cy + h.ry * Math.sin(t);
-      pts.push(new THREE.Vector2(x, -y));
-    }
-
-    // 4. Точки челюсти и подбородка
-    pts.push(new THREE.Vector2(h.jaw.angleRight.x - cx, -h.jaw.angleRight.y));
-    pts.push(new THREE.Vector2(h.chinRightX - cx, -h.chinY));
-    // 5. Нижняя центральная точка (замыкаем профиль)
-    pts.push(new THREE.Vector2(0, -h.chinY));
-
-    // Создаём 3D-сетку вращением профиля (64 сегмента для гладкости)
-    const latheGeo = new THREE.LatheGeometry(pts, 64);
-    latheGeo.computeVertexNormals();
-
-    // Центрируем по вертикали
-    latheGeo.computeBoundingBox();
-    const centerY = (latheGeo.boundingBox.max.y + latheGeo.boundingBox.min.y) / 2;
-    latheGeo.translate(0, -centerY, 0);
-
-    if (headMesh) {
-      headMesh.geometry.dispose();
-      headMesh.geometry = latheGeo;
-    } else {
-      headMesh = new THREE.Mesh(latheGeo, material);
-      scene.add(headMesh);
-    }
-
-    updateSVGOverlay(h);
-  }
-
-  // ==========================================
-  // 3. SVG ОВЕРЛЕЙ (2D-превью в углу)
-  // ==========================================
-  function svgEl(name, attrs) {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
-    if (attrs) for (const k in attrs) node.setAttribute(k, attrs[k]);
-    return node;
-  }
-
-  function updateSVGOverlay(h) {
-    const grid = document.getElementById('headGridLayer');
-    const headGroup = document.getElementById('headGroup');
-    grid.innerHTML = '';
-    headGroup.innerHTML = '';
-
-    const previewSize = 160;
-    const scale = previewSize / 4; 
-    const offsetX = window.innerWidth - previewSize - 30;
-    const offsetY = window.innerHeight - previewSize - 30;
-
-    const commonAttrs = { transform: `translate(${offsetX}, ${offsetY}) scale(${scale})` };
-
-    headGroup.appendChild(svgEl('ellipse', {
-      cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry,
-      fill: 'rgba(130, 87, 229, 0.1)', stroke: '#8257e5', 'stroke-width': 2, ...commonAttrs
-    }));
-
-    const r = h.jaw;
-    const jawPointsRight = `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`;
-    const jawPointsLeft = `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`;
-
-    headGroup.appendChild(svgEl('polyline', { points: jawPointsRight, fill: 'none', stroke: '#8257e5', 'stroke-width': 2, ...commonAttrs }));
-    headGroup.appendChild(svgEl('polyline', { points: jawPointsLeft, fill: 'none', stroke: '#8257e5', 'stroke-width': 2, ...commonAttrs }));
-    headGroup.appendChild(svgEl('line', { x1: h.chinLeftX, y1: h.chinY, x2: h.chinRightX, y2: h.chinY, stroke: '#8257e5', 'stroke-width': 2, ...commonAttrs }));
-  }
-
-  // ==========================================
-  // 4. UI И ОБРАБОТЧИКИ
-  // ==========================================
-  function bindSlider(id, paramKey) {
-    const el = document.getElementById(id);
-    const valEl = document.getElementById('val-' + id);
-    el.addEventListener('input', (e) => {
-      params[paramKey] = parseFloat(e.target.value);
-      valEl.textContent = params[paramKey].toFixed(2);
-      update3DHead();
-    });
-  }
-
-  bindSlider('widthMul', 'widthMul');
-  bindSlider('topShift', 'topShift');
-  bindSlider('bottomShift', 'bottomShift');
-  bindSlider('chinWidth', 'chinWidth');
-  bindSlider('jawLength', 'jawLength');
-  bindSlider('jawAngleWidth', 'jawAngleWidth');
-
-  document.getElementById('reset-btn').addEventListener('click', () => {
-    Object.assign(params, DEFAULT_PARAMS);
-    for (const key in DEFAULT_PARAMS) {
-      const el = document.getElementById(key);
-      if (el) {
-        el.value = DEFAULT_PARAMS[key];
-        document.getElementById('val-' + key).textContent = DEFAULT_PARAMS[key].toFixed(2);
+    function render() {
+      if (window.Head) {
+        window.Head.update(baseGeometry);
       }
     }
-    update3DHead();
-  });
 
-  // Загрузка изображения и наложение как текстуры
-  document.getElementById('image-upload').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        if (headTexture) headTexture.dispose();
-        headTexture = new THREE.Texture(img);
-        headTexture.colorSpace = THREE.SRGBColorSpace;
-        headTexture.needsUpdate = true;
+    function createControls() {
+      const container = document.getElementById('controlsList');
+      const params = window.Head.getParams();
+
+      for (const [key, defaultValue] of Object.entries(params)) {
+        const group = document.createElement('div');
+        group.className = 'control-group';
+
+        const label = document.createElement('label');
+        const displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
+
+        const input = document.createElement('input');
+        input.type = 'range';
         
-        material.map = headTexture;
-        material.needsUpdate = true;
+        if (key.includes('Mul')) {
+          input.min = 0.1; input.max = 2.0; input.step = 0.01;
+        } else if (key.includes('Width') || key.includes('Length') || key.includes('Height')) {
+          input.min = 0.0; input.max = 1.0; input.step = 0.01;
+        } else {
+          input.min = -1.0; input.max = 1.0; input.step = 0.01;
+        }
         
-        // Небольшая коррекция цвета, чтобы текстура не была слишком тёмной
-        material.color.setHex(0xffffff);
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
+        input.value = defaultValue;
+        inputRefs[key] = input;
 
-  // Анимация
-  function animate() {
-    requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, camera);
-  }
+        input.addEventListener('input', (e) => {
+          const newVal = parseFloat(e.target.value);
+          document.getElementById(`val-${key}`).textContent = newVal.toFixed(2);
+          window.Head.setParams({ [key]: newVal });
+          render();
+        });
 
-  // Ресайз окна
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    update3DHead();
-  });
+        group.appendChild(label);
+        group.appendChild(input);
+        container.appendChild(group);
+      }
+    }
 
-  // Инициализация
-  update3DHead();
-  animate();
-</script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!window.Head) {
+        console.error('Модуль Head не инициализирован');
+        return;
+      }
+
+      createControls();
+      render();
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        window.Head.resetParams();
+        const newParams = window.Head.getParams();
+        for (const [key, value] of Object.entries(newParams)) {
+          if (inputRefs[key]) {
+            inputRefs[key].value = value;
+            document.getElementById(`val-${key}`).textContent = value.toFixed(2);
+          }
+        }
+        render();
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const geo = window.Head.lastGeometry;
+        console.log('Экспорт lastGeometry:', JSON.parse(JSON.stringify(geo)));
+        alert('lastGeometry выведен в консоль разработчика (F12)');
+      });
+    });
+  </script>
 </body>
 </html>
