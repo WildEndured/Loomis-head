@@ -10,6 +10,7 @@
       --panel-bg: #ffffff;
       --text-color: #1f2937;
       --accent-color: #2563eb;
+      --accent-hover: #1d4ed8;
       --border-color: #e5e7eb;
     }
 
@@ -31,12 +32,18 @@
       justify-content: space-between;
       align-items: center;
       flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
 
     header h1 {
       margin: 0;
       font-size: 1.25rem;
       font-weight: 600;
+    }
+
+    .header-buttons {
+      display: flex;
+      gap: 0.75rem;
     }
 
     .main-layout {
@@ -59,6 +66,7 @@
         linear-gradient(-45deg, transparent 75%, #e2e6ea 75%);
       background-size: 20px 20px;
       background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      overflow: auto;
     }
 
     svg {
@@ -67,10 +75,11 @@
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
       max-width: 100%;
       max-height: 100%;
+      display: block;
     }
 
     .controls-panel {
-      width: 320px;
+      width: 340px;
       background: var(--panel-bg);
       border-left: 1px solid var(--border-color);
       padding: 1.5rem;
@@ -97,11 +106,13 @@
     .control-group .value-display {
       color: var(--accent-color);
       font-family: monospace;
+      font-weight: 600;
     }
 
     input[type="range"] {
       width: 100%;
       cursor: pointer;
+      accent-color: var(--accent-color);
     }
 
     .btn {
@@ -112,12 +123,16 @@
       border-radius: 6px;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.2s;
-      margin-top: 0.5rem;
+      transition: background 0.2s, transform 0.1s;
+      font-size: 0.9rem;
     }
 
     .btn:hover {
-      background-color: #1d4ed8;
+      background-color: var(--accent-hover);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
     }
 
     .btn-secondary {
@@ -127,23 +142,37 @@
       background-color: #4b5563;
     }
 
+    .btn-success {
+      background-color: #16a34a;
+    }
+    .btn-success:hover {
+      background-color: #15803d;
+    }
+
     .legend {
       margin-top: auto;
       padding-top: 1rem;
       border-top: 1px solid var(--border-color);
       font-size: 0.8rem;
-      color: #6b7280;
+      color: #4b5563;
+    }
+    .legend-title {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: #1f2937;
     }
     .legend-item {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.4rem;
+      line-height: 1.3;
     }
     .dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
+      flex-shrink: 0;
     }
 
     @media (max-width: 768px) {
@@ -154,7 +183,10 @@
         width: 100%;
         border-left: none;
         border-top: 1px solid var(--border-color);
-        max-height: 40vh;
+        max-height: 45vh;
+      }
+      .canvas-container {
+        padding: 1rem;
       }
     }
   </style>
@@ -163,27 +195,34 @@
 
   <header>
     <h1>Генератор геометрии головы</h1>
-    <button class="btn btn-secondary" id="exportBtn">Консоль: lastGeometry</button>
+    <div class="header-buttons">
+      <button class="btn btn-secondary" id="exportBtn">В консоль</button>
+      <button class="btn btn-success" id="downloadBtn">Скачать SVG</button>
+    </div>
   </header>
 
   <div class="main-layout">
     <div class="canvas-container">
       <svg id="mainSvg" width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
         <g id="headsLayer">
+          <g id="headGridLayer" class="no-export"></g>
           <g id="headGroup"></g>
         </g>
       </svg>
     </div>
 
     <div class="controls-panel" id="controlsPanel">
-      <h3>Параметры</h3>
+      <h3 style="margin: 0 0 0.5rem 0;">Параметры</h3>
       <div id="controlsList"></div>
-      <button class="btn" id="resetBtn">Сбросить параметры</button>
+      <button class="btn btn-secondary" id="resetBtn" style="width: 100%;">Сбросить параметры</button>
       
       <div class="legend">
-        <strong>Легенда сетки:</strong>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> Точки прикрепления челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> Угловые точки челюсти</div>
+        <div class="legend-title">Индекс и легенда элементов:</div>
+        <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Горизонтальные направляющие пропорций</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка (L0–L3)</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Точки прикрепления челюсти к черепу</div>
+        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Угловые точки нижней челюсти</div>
+        <div class="legend-item"><div class="dot" style="background:#16a34a"></div> <b>L4:</b> Уровень подбородка (ширина задаётся отдельно)</div>
       </div>
     </div>
   </div>
@@ -209,10 +248,8 @@
         bottomShift: 0,
         widthMul: 1.0,
         radiusMul: 1.0,
-
         chinHeightShift: 0,
         chinWidth: 0.10,
-
         jawAttach: 0.20,
         jawLength: 0.35,
         jawAngleWidth: -0.30,
@@ -232,7 +269,6 @@
         if (!grid) {
           grid = document.createElementNS(NS, 'g');
           grid.setAttribute('id', 'headGridLayer');
-          grid.setAttribute('class', 'no-export');
           headsLayer.appendChild(grid);
         }
 
@@ -262,7 +298,6 @@
         const cx = geo.centerX;
         const bottomY = topY + headH;
 
-        // L0 / L3
         let l0 = topY + L0_BASE * headH + params.topShift * headH;
         let l3 = topY + L3_BASE * headH + params.bottomShift * headH;
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
@@ -275,7 +310,6 @@
         const ry = ((l3 - l0) / 2) * params.radiusMul;
         const rx = ry * params.widthMul;
 
-        // L4
         let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
@@ -292,10 +326,8 @@
         const chinLeftX = cx - chinHalf;
         const chinRightX = cx + chinHalf;
 
-        // --- ЧЕЛЮСТЬ ---
         const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
         const baseTheta = Math.asin(attachRatio);
-
         const angleDX = params.jawAngleWidth * rx;
 
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
@@ -304,10 +336,8 @@
 
         function getJawSide(sign) {
           const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
-
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
-
           const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
           const angleY = attachY + jawDY;
 
@@ -358,14 +388,14 @@
           grid.appendChild(svgEl('line', {
             x1: lineX1, x2: lineX2, y1: y, y2: y,
             stroke: '#9aa0a6', 'stroke-width': 2,
-            'stroke-dasharray': '16 12',
+            'stroke-dasharray': '8 8',
           }));
           const t = svgEl('text', {
             x: lineX1 - 12, y: y + 8,
             'text-anchor': 'end',
-            'font-size': 28,
+            'font-size': 24,
             'font-family': 'system-ui, sans-serif',
-            fill: '#9aa0a6',
+            fill: '#6b7280',
           });
           t.textContent = label;
           grid.appendChild(t);
@@ -390,6 +420,11 @@
             cx: p.x, cy: p.y, r: mR,
             fill: color, opacity: 0.85,
           }));
+          // Добавляем обводку для лучшей видимости точек
+          grid.appendChild(svgEl('circle', {
+            cx: p.x, cy: p.y, r: mR,
+            fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5,
+          }));
         }
       }
 
@@ -397,26 +432,31 @@
         const { headGroup } = els;
         clear(headGroup);
 
+        // Черепная коробка
         headGroup.appendChild(svgEl('ellipse', {
-          cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none',
+          cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, 
+          fill: 'none', stroke: '#1f2937', 'stroke-width': 3
         }));
 
+        // Подбородок
         headGroup.appendChild(svgEl('line', {
           x1: h.chinLeftX, y1: h.chinY,
           x2: h.chinRightX, y2: h.chinY,
-          fill: 'none',
+          fill: 'none', stroke: '#1f2937', 'stroke-width': 3
         }));
 
         const r = h.jaw;
 
+        // Правая сторона челюсти
         headGroup.appendChild(svgEl('polyline', {
           points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`,
-          fill: 'none',
+          fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
         }));
 
+        // Левая сторона челюсти
         headGroup.appendChild(svgEl('polyline', {
           points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`,
-          fill: 'none',
+          fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
         }));
       }
 
@@ -534,7 +574,31 @@
       document.getElementById('exportBtn').addEventListener('click', () => {
         const geo = window.Head.lastGeometry;
         console.log('Экспорт lastGeometry:', JSON.parse(JSON.stringify(geo)));
-        alert('lastGeometry выведен в консоль разработчика (F12)');
+        alert('Данные lastGeometry выведены в консоль разработчика (F12)');
+      });
+
+      document.getElementById('downloadBtn').addEventListener('click', () => {
+        const svg = document.getElementById('mainSvg');
+        const serializer = new XMLSerializer();
+        let source = serializer.serializeToString(svg);
+        
+        // Гарантируем наличие пространств имен
+        if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+          source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+        }
+        if (!source.match(/^<svg[^>]+xmlns:xlink="http\:\/\/www\.w3\.org\/1999\/xlink"/)) {
+          source = source.replace(/^<svg/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+        }
+        
+        source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
+        const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+        
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "head_geometry.svg";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
       });
     });
   </script>
