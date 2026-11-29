@@ -242,16 +242,17 @@
       <label class="toggle-row">
         <input type="checkbox" id="bdExport" checked> Включать подложку в скачанный SVG
       </label>
-      <p class="hint">💡 Тяните подложку мышью по холсту, когда режим рисования кривой <b>выключен</b>. Колесо мыши над подложкой — масштаб.</p>
+      <p class="hint">💡 Тяните подложку мышью, когда режим рисования кривой <b>выключен</b>. Колесо мыши — масштаб.</p>
 
       <!-- ================= ТОЧКИ ЧЕЛЮСТИ ================= -->
-      <div class="section-title">Точки челюсти (правая сторона)</div>
+      <div class="section-title">Точки челюсти (профиль)</div>
       <div class="btn-row">
-        <button class="btn btn-secondary" id="addPointBtn" style="flex:1;">+ Добавить точку</button>
+        <button class="btn btn-secondary" id="addPointBtn" style="flex:1;">+ Точка</button>
+        <button class="btn btn-success" id="fromCurveBtn" style="flex:1;">⬅ Из кривой</button>
         <button class="btn btn-danger" id="clearPointsBtn" style="flex:1;">Очистить</button>
       </div>
       <div id="jawPointsEditor"></div>
-      <p class="hint">Эти точки — правая сторона челюсти. В анфасе автоматически зеркалятся. В профиле показываются как есть.</p>
+      <p class="hint">Координаты X/Y — доли холста (0..1), та же система, что и у кривой. Вращение 90° = профиль, ломаная совпадает с тем, что вы поставили.</p>
 
       <!-- ================= КРИВАЯ ================= -->
       <div class="section-title">Кривая профиля (Безье)</div>
@@ -269,8 +270,8 @@
         <div class="legend-title">Индекс слоёв (снизу вверх):</div>
         <div class="legend-item"><div class="dot" style="background:#d1d5db"></div> <b>1:</b> Подложка-референс</div>
         <div class="legend-item"><div class="dot" style="background:#1f2937"></div> <b>2:</b> Круг черепа + направляющие L0–L5</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>3:</b> Челюсть (3D-проекция)</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>4:</b> Кривая Безье (ваш контур)</div>
+        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>3:</b> Челюсть (ломаная по точкам)</div>
+        <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>4:</b> Кривая Безье (ваш контур)</div>
       </div>
     </div>
   </div>
@@ -282,19 +283,26 @@
       const NS = 'http://www.w3.org/2000/svg';
       const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
+      const VB = 800; // размер холста
 
       const params = {
-        rotation: 0, topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
+        rotation: 90, topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
         chinHeightShift: 0, chinWidth: 0.10,
+        // Точки челюсти — нормализованные координаты ХОЛСТА (0..1), как у кривой Безье
         jawPoints: [
-          {x: 0.206, y: 0.350}, // Точка 1 (ухо/крепление)
-          {x: 0.244, y: 0.500}, // Точка 2
-          {x: 0.153, y: 0.543}, // Точка 3 (угол)
-          {x: 0.238, y: 0.717}, // Точка 4
-          {x: 0.455, y: 0.676}, // Точка 5 (подбородок)
+          {x: 0.206, y: 0.350},
+          {x: 0.244, y: 0.500},
+          {x: 0.153, y: 0.543},
+          {x: 0.238, y: 0.717},
+          {x: 0.455, y: 0.676},
         ]
       };
-      const DEFAULT_PARAMS = Object.freeze({ ...params });
+      // ГЛУБОКАЯ копия дефолтов (иначе правки ползунками «загрязняют» сброс)
+      const DEFAULT_PARAMS = Object.freeze({
+        ...params,
+        jawPoints: params.jawPoints.map(p => ({ x: p.x, y: p.y }))
+      });
+
       let els = null;
 
       function ensureDom() {
@@ -335,49 +343,35 @@
         const l4Min = l3 + MIN_GAP_L3_L4 * headH, l4Max = bottomY - MIN_GAP_L4_L5 * headH;
         if (l4 < l4Min) l4 = l4Min; if (l4 > l4Max) l4 = l4Max;
         if (l4Min > l4Max) l4 = Math.max(l4Min, (l3 + bottomY) / 2);
+        let chinHalf = (params.chinWidth * headH) / 2;
+        const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
+        if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
+        const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
 
-        const baseHead = { headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry, chinY: l4 };
+        const baseHead = { headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry, chinY: l4, chinHalf, chinLeftX, chinRightX };
 
-        // 3D-проекция челюсти
+        // === 3D-проекция точек челюсти ===
+        // Точки заданы В ПРОФИЛЕ: X_заданное = глубина (z), Y = высота.
+        // Проекция: X_экран = cx + (X_заданное - cx) * sin(θ).
+        // При θ=90° (профиль): X_экран = X_заданное — ломаная ровно там, где поставлена. ✓
+        // При θ=0° (анфас): схлопывается в вертикаль (точки на средней линии).
+        // При θ=-90°: зеркальный профиль. ✓
         const rotRad = (params.rotation * Math.PI) / 180;
-        const cos = Math.cos(rotRad);
         const sin = Math.sin(rotRad);
 
-        // 3D-координаты точек (правая сторона)
-        // x3d: от -1 (центр) до +1 (край), y: высота, z3d: глубина (0-1)
-        const jawPoints3D = params.jawPoints.map((pt, i) => {
-          const x3d = (pt.x - 0.5) * 2; // центрируем: -1 до +1
-          const z3d = i / (params.jawPoints.length - 1); // глубина: 0 до 1
-          return { x: x3d, y: pt.y, z: z3d };
-        });
-
-        // Проекция правой стороны
-        const projectedRight = jawPoints3D.map(pt => {
-          const xProj = pt.x * Math.abs(cos) + pt.z * Math.abs(sin);
-          return {
-            x: cx + xProj * headH * 0.5,
-            y: topY + pt.y * headH
-          };
-        });
-
-        // Проекция левой стороны (зеркально)
-        const projectedLeft = jawPoints3D.map(pt => {
-          const xProj = -pt.x * Math.abs(cos) + pt.z * Math.abs(sin);
-          return {
-            x: cx + xProj * headH * 0.5,
-            y: topY + pt.y * headH
-          };
+        const projectedJawPoints = params.jawPoints.map((pt) => {
+          const Xh = pt.x * VB; // координата холста
+          const Yh = pt.y * VB;
+          const projX = cx + (Xh - cx) * sin;
+          return { x: projX, y: Yh };
         });
 
         const isRightLeading = sin > 0;
-        const frontVisibility = Math.abs(cos);
-        const profileVisibility = Math.abs(sin);
 
         return {
           ...baseHead,
-          jawRight: projectedRight,
-          jawLeft: projectedLeft,
-          rotationInfo: { isRightLeading, frontVisibility, profileVisibility }
+          jawPoints: projectedJawPoints,
+          rotationInfo: { isRightLeading }
         };
       }
 
@@ -399,79 +393,29 @@
 
       function drawHead(h) {
         const { headGroup } = els; clear(headGroup);
-        const rotInfo = h.rotationInfo;
-        const rotRad = (params.rotation * Math.PI) / 180;
-        const cos = Math.cos(rotRad);
 
-        // Череп (эллипс)
+        // Череп (эллипс — всегда круглый, не вращается)
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
-        // Определяем режим: анфас или профиль
-        const showBothSides = Math.abs(cos) > 0.3;
-
-        if (showBothSides) {
-          // АНФАС: рисуем обе стороны
-          const backSide = rotInfo.isRightLeading ? h.jawLeft : h.jawRight;
-          const frontSide = rotInfo.isRightLeading ? h.jawRight : h.jawLeft;
-
-          // Дальняя сторона (прозрачная)
-          const backPts = backSide.map(p => `${p.x},${p.y}`).join(' ');
+        // Челюсть (ломаная по точкам)
+        if (h.jawPoints.length > 1) {
+          const pts = h.jawPoints.map(p => `${p.x},${p.y}`).join(' ');
           headGroup.appendChild(svgEl('polyline', {
-            points: backPts, fill: 'none', stroke: '#9ca3af',
-            'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-opacity': 0.3, 'stroke-dasharray': '4 4'
+            points: pts,
+            fill: 'none',
+            stroke: '#dc2626',
+            'stroke-width': 3,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round'
           }));
 
-          // Ближняя сторона (яркая)
-          const frontPts = frontSide.map(p => `${p.x},${p.y}`).join(' ');
-          headGroup.appendChild(svgEl('polyline', {
-            points: frontPts, fill: 'none', stroke: '#dc2626',
-            'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
-          }));
-
-          // Линия подбородка (соединяем последние точки)
-          const chinOpacity = Math.abs(cos);
-          headGroup.appendChild(svgEl('line', {
-            x1: frontSide[4].x, y1: frontSide[4].y,
-            x2: backSide[4].x, y2: backSide[4].y,
-            fill: 'none', stroke: '#dc2626', 'stroke-width': 3,
-            'stroke-opacity': chinOpacity, 'stroke-linecap': 'round'
-          }));
-
-          // Точки челюсти
           const mR = h.headH * 0.012;
-          [...frontSide, ...backSide].forEach((p, i) => {
-            const isFront = i < frontSide.length;
-            headGroup.appendChild(svgEl('circle', {
-              cx: p.x, cy: p.y, r: mR * (isFront ? 1 : 0.8),
-              fill: '#dc2626', opacity: isFront ? 0.9 : 0.3
-            }));
-            if (isFront) {
-              headGroup.appendChild(svgEl('circle', {
-                cx: p.x, cy: p.y, r: mR,
-                fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5
-              }));
-            }
-          });
-        } else {
-          // ПРОФИЛЬ: рисуем одну сторону
-          const side = rotInfo.isRightLeading ? h.jawRight : h.jawLeft;
-          const pts = side.map(p => `${p.x},${p.y}`).join(' ');
-          headGroup.appendChild(svgEl('polyline', {
-            points: pts, fill: 'none', stroke: '#dc2626',
-            'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
-          }));
-
-          // Точки челюсти
-          const mR = h.headH * 0.012;
-          side.forEach(p => {
-            headGroup.appendChild(svgEl('circle', {
-              cx: p.x, cy: p.y, r: mR,
-              fill: '#dc2626', opacity: 0.9
-            }));
-            headGroup.appendChild(svgEl('circle', {
-              cx: p.x, cy: p.y, r: mR,
-              fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5
-            }));
+          h.jawPoints.forEach((p, i) => {
+            headGroup.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: '#dc2626', opacity: 0.9 }));
+            headGroup.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
+            const t = svgEl('text', { x: p.x + mR + 4, y: p.y - mR - 2, 'font-size': 18, 'font-family': 'monospace', fill: '#dc2626' });
+            t.textContent = `${i + 1}`;
+            headGroup.appendChild(t);
           });
         }
       }
@@ -483,9 +427,11 @@
         if (window.Head) window.Head.lastGeometry = h;
         drawGrid(h); drawHead(h);
       }
-      function getParams() { return { ...params }; }
+      function getParams() { return { ...params, jawPoints: params.jawPoints.map(p => ({ x: p.x, y: p.y })) }; }
       function setParams(patch) { if (!patch) return; for (const k in params) if (typeof patch[k] !== 'undefined') params[k] = patch[k]; }
-      function resetParams() { Object.assign(params, DEFAULT_PARAMS); }
+      function resetParams() {
+        Object.assign(params, { ...DEFAULT_PARAMS, jawPoints: DEFAULT_PARAMS.jawPoints.map(p => ({ x: p.x, y: p.y })) });
+      }
       window.Head = { update, getParams, setParams, resetParams, DEFAULT_PARAMS, lastGeometry: null };
     })();
   </script>
@@ -513,8 +459,7 @@
         state.baseW = state.natW * ratio;
         state.baseH = state.natH * ratio;
         state.scale = 1; state.offX = 0; state.offY = 0; state.rot = 0;
-        syncUI();
-        apply();
+        syncUI(); apply();
       }
 
       function apply() {
@@ -692,8 +637,9 @@
             const path = document.createElementNS(NS, 'path');
             path.setAttribute('d', buildSmoothPath(pixels));
             path.setAttribute('fill', 'none');
-            path.setAttribute('stroke', '#dc2626');
+            path.setAttribute('stroke', '#f59e0b');
             path.setAttribute('stroke-width', '4');
+            path.setAttribute('stroke-dasharray', '10 6');
             layer.appendChild(path);
           }
           pixels.forEach((p, i) => {
@@ -703,7 +649,7 @@
             layer.appendChild(circle);
             const text = document.createElementNS(NS, 'text');
             text.setAttribute('x', p.x + 14); text.setAttribute('y', p.y - 14);
-            text.setAttribute('font-size', '24'); text.setAttribute('fill', '#dc2626'); text.setAttribute('font-family', 'monospace');
+            text.setAttribute('font-size', '24'); text.setAttribute('fill', '#b45309'); text.setAttribute('font-family', 'monospace');
             text.textContent = `P${i}`; layer.appendChild(text);
           });
         }
@@ -717,7 +663,7 @@
           const div = document.createElement('div');
           div.style.cssText = 'padding:6px;border:1px solid #eee;border-radius:4px;font-size:12px;display:flex;justify-content:space-between;align-items:center;';
           const info = document.createElement('div');
-          info.innerHTML = `<b style="color:#dc2626">P${i}</b> &nbsp; X: ${pt.x.toFixed(4)}, Y: ${pt.y.toFixed(4)}`;
+          info.innerHTML = `<b style="color:#b45309">P${i}</b> &nbsp; X: ${pt.x.toFixed(4)}, Y: ${pt.y.toFixed(4)}`;
           const delBtn = document.createElement('button');
           delBtn.textContent = '×';
           delBtn.style.cssText = 'padding:2px 6px;background:#dc2626;color:white;border:none;border-radius:4px;cursor:pointer;';
@@ -745,7 +691,8 @@
         if (x < 0 || x > 1 || y < 0 || y > 1) return;
 
         editor.points.push({ x, y });
-        renderPointsList(); drawEditor();
+        renderPointsList();
+        drawEditor();
       }
 
       function resetEditor() { editor.points = []; renderPointsList(); drawEditor(); }
@@ -789,14 +736,19 @@
   <script>
     (function () {
       'use strict';
+      const geo = { centerX: 400, topY: 150, headHeight: 500 };
+
+      function refresh() {
+        window.Head.update(geo);
+        renderJawPointsEditor();
+      }
 
       function renderJawPointsEditor() {
         const container = document.getElementById('jawPointsEditor');
         if (!container) return;
         container.innerHTML = '';
 
-        const params = window.Head.getParams();
-        const points = params.jawPoints;
+        const points = window.Head.getParams().jawPoints;
 
         points.forEach((pt, i) => {
           const div = document.createElement('div');
@@ -818,14 +770,12 @@
           xInput.addEventListener('input', (e) => {
             const newVal = parseFloat(e.target.value);
             document.getElementById(`val-jpX${i}`).textContent = newVal.toFixed(3);
-            const currentParams = window.Head.getParams();
-            currentParams.jawPoints[i].x = newVal;
-            window.Head.setParams({ jawPoints: currentParams.jawPoints });
-            if (window.Head.update) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
+            const cur = window.Head.getParams();
+            cur.jawPoints[i].x = newVal;
+            window.Head.setParams({ jawPoints: cur.jawPoints });
+            window.Head.update(geo); // без перерисовки списка — ползунок не дёргается
           });
-          xGroup.appendChild(xLabel);
-          xGroup.appendChild(xInput);
-          div.appendChild(xGroup);
+          xGroup.appendChild(xLabel); xGroup.appendChild(xInput); div.appendChild(xGroup);
 
           const yGroup = document.createElement('div');
           yGroup.className = 'control-group';
@@ -838,14 +788,12 @@
           yInput.addEventListener('input', (e) => {
             const newVal = parseFloat(e.target.value);
             document.getElementById(`val-jpY${i}`).textContent = newVal.toFixed(3);
-            const currentParams = window.Head.getParams();
-            currentParams.jawPoints[i].y = newVal;
-            window.Head.setParams({ jawPoints: currentParams.jawPoints });
-            if (window.Head.update) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
+            const cur = window.Head.getParams();
+            cur.jawPoints[i].y = newVal;
+            window.Head.setParams({ jawPoints: cur.jawPoints });
+            window.Head.update(geo);
           });
-          yGroup.appendChild(yLabel);
-          yGroup.appendChild(yInput);
-          div.appendChild(yGroup);
+          yGroup.appendChild(yLabel); yGroup.appendChild(yInput); div.appendChild(yGroup);
 
           container.appendChild(div);
         });
@@ -853,26 +801,30 @@
 
       function init() {
         const addBtn = document.getElementById('addPointBtn');
-        if (addBtn) {
-          addBtn.addEventListener('click', () => {
-            const params = window.Head.getParams();
-            params.jawPoints.push({ x: 0.5, y: 0.5 });
-            window.Head.setParams({ jawPoints: params.jawPoints });
-            renderJawPointsEditor();
-            if (window.Head.update) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
-          });
-        }
+        if (addBtn) addBtn.addEventListener('click', () => {
+          const cur = window.Head.getParams();
+          cur.jawPoints.push({ x: 0.5, y: 0.5 });
+          window.Head.setParams({ jawPoints: cur.jawPoints });
+          refresh();
+        });
 
         const clearBtn = document.getElementById('clearPointsBtn');
-        if (clearBtn) {
-          clearBtn.addEventListener('click', () => {
-            const params = window.Head.getParams();
-            params.jawPoints = [];
-            window.Head.setParams({ jawPoints: params.jawPoints });
-            renderJawPointsEditor();
-            if (window.Head.update) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
-          });
-        }
+        if (clearBtn) clearBtn.addEventListener('click', () => {
+          window.Head.setParams({ jawPoints: [] });
+          refresh();
+        });
+
+        // ⬅ Взять точки из кривой Безье (та же система координат!)
+        const fromCurveBtn = document.getElementById('fromCurveBtn');
+        if (fromCurveBtn) fromCurveBtn.addEventListener('click', () => {
+          if (!window.Editor || window.Editor.editor.points.length < 2) {
+            alert('Сначала нарисуйте кривую по подложке (режим рисования → клики), затем нажмите эту кнопку.');
+            return;
+          }
+          const pts = window.Editor.editor.points.map(p => ({ x: p.x, y: p.y }));
+          window.Head.setParams({ jawPoints: pts });
+          refresh();
+        });
 
         renderJawPointsEditor();
       }
@@ -912,7 +864,8 @@
         input.addEventListener('input', (e) => {
           const newVal = parseFloat(e.target.value);
           document.getElementById(`val-${key}`).textContent = key === 'rotation' ? `${newVal}°` : newVal.toFixed(2);
-          window.Head.setParams({ [key]: newVal }); render();
+          window.Head.setParams({ [key]: newVal });
+          window.Head.update(baseGeometry); // без перерисовки UI
         });
         group.appendChild(label); group.appendChild(input); container.appendChild(group);
       }
