@@ -219,11 +219,11 @@
       <div class="legend">
         <div class="legend-title">Индекс и легенда:</div>
         <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Горизонтальные направляющие</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка (статичная)</div>
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Точки прикрепления челюсти</div>
         <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Угловые точки челюсти</div>
         <div class="legend-item"><div class="dot" style="background:#16a34a"></div> <b>L4:</b> Уровень подбородка</div>
-        <div class="legend-item" style="margin-top:0.5rem; font-style:italic; color:#6b7280;">💡 Ползунок "Вращение" использует математическую 3D-проекцию. При повороте в профиль (90°) линия подбородка корректно "схлопывается".</div>
+        <div class="legend-item" style="margin-top:0.5rem; font-style:italic; color:#6b7280;">💡 Череп остается круглым. Вращается только нижняя челюсть.</div>
       </div>
     </div>
   </div>
@@ -360,31 +360,33 @@
           jaw: { right, left }
         };
 
+        // 3D-проекция ТОЛЬКО для челюсти (эллипс остается статичным)
         const rotRad = (params.rotation * Math.PI) / 180;
         const cos = Math.cos(rotRad);
         const sin = Math.sin(rotRad);
 
-        const rz = baseHead.rx * 0.85;
+        const rz = rx * 0.85;
 
         const projectX = (x3d, z3d) => {
-          return baseHead.cx + (x3d * cos) + (z3d * sin);
+          return cx + (x3d * cos) + (z3d * sin);
         };
 
-        const currentRx = (baseHead.rx * 0.75 * Math.abs(cos)) + (baseHead.rx * 0.25);
-
-        const r_attach_x3d = baseHead.jaw.right.attach.x - cx;
+        // Точки крепления на черепе (z = 0)
+        const r_attach_x3d = right.attach.x - cx;
         const r_attach_z3d = 0;
-        const l_attach_x3d = baseHead.jaw.left.attach.x - cx;
+        const l_attach_x3d = left.attach.x - cx;
         const l_attach_z3d = 0;
 
-        const r_angle_x3d = baseHead.jaw.right.angle.x - cx;
+        // Углы челюсти (z = rz * 0.6)
+        const r_angle_x3d = right.angle.x - cx;
         const r_angle_z3d = rz * 0.6;
-        const l_angle_x3d = baseHead.jaw.left.angle.x - cx;
+        const l_angle_x3d = left.angle.x - cx;
         const l_angle_z3d = rz * 0.6;
 
-        const r_chin_x3d = baseHead.chinRightX - cx;
+        // Подбородок (z = rz * 0.9)
+        const r_chin_x3d = chinRightX - cx;
         const r_chin_z3d = rz * 0.9;
-        const l_chin_x3d = baseHead.chinLeftX - cx;
+        const l_chin_x3d = chinLeftX - cx;
         const l_chin_z3d = rz * 0.9;
 
         const proj_r_attach_x = projectX(r_attach_x3d, r_attach_z3d);
@@ -396,20 +398,18 @@
         const proj_l_chin_x = projectX(l_chin_x3d, l_chin_z3d);
 
         const isRightLeading = sin > 0;
-        const frontVisibility = Math.max(0.2, Math.abs(cos));
 
         return {
           ...baseHead,
-          rx: currentRx,
           jaw: {
-            attachRight: { x: proj_r_attach_x, y: baseHead.jaw.right.attach.y },
-            angleRight: { x: proj_r_angle_x, y: baseHead.jaw.right.angle.y },
-            chinRight: { x: proj_r_chin_x, y: baseHead.jaw.right.chin.y },
-            attachLeft: { x: proj_l_attach_x, y: baseHead.jaw.left.attach.y },
-            angleLeft: { x: proj_l_angle_x, y: baseHead.jaw.left.angle.y },
-            chinLeft: { x: proj_l_chin_x, y: baseHead.jaw.left.chin.y },
+            attachRight: { x: proj_r_attach_x, y: right.attach.y },
+            angleRight: { x: proj_r_angle_x, y: right.angle.y },
+            chinRight: { x: proj_r_chin_x, y: right.chin.y },
+            attachLeft: { x: proj_l_attach_x, y: left.attach.y },
+            angleLeft: { x: proj_l_angle_x, y: left.angle.y },
+            chinLeft: { x: proj_l_chin_x, y: left.chin.y },
           },
-          rotationInfo: { isRightLeading, frontVisibility }
+          rotationInfo: { isRightLeading }
         };
       }
 
@@ -461,6 +461,7 @@
         const rotInfo = h.rotationInfo;
         const r = h.jaw;
 
+        // Эллипс черепа остается СТАТИЧНЫМ (без изменений)
         headGroup.appendChild(svgEl('ellipse', {
           cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry,
           fill: 'none', stroke: '#1f2937', 'stroke-width': 3
