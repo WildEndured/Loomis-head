@@ -286,13 +286,13 @@
       const params = {
         rotation: 0, topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
         chinHeightShift: 0, chinWidth: 0.10,
-        // Точки челюсти в нормализованных координатах (0..1)
+        // Точки челюсти в нормализованных координатах (0..1) — значения из скриншотов
         jawPoints: [
-          {x: 0.50, y: 0.35}, // крепление (ухо/висок)
-          {x: 0.48, y: 0.50}, // середина
-          {x: 0.45, y: 0.65}, // угол челюсти
-          {x: 0.50, y: 0.80}, // подбородок центр
-          {x: 0.55, y: 0.85}, // конец подбородка
+          {x: 0.206, y: 0.350}, // Точка 1
+          {x: 0.244, y: 0.500}, // Точка 2
+          {x: 0.153, y: 0.543}, // Точка 3
+          {x: 0.238, y: 0.717}, // Точка 4
+          {x: 0.455, y: 0.676}, // Точка 5
         ]
       };
       const DEFAULT_PARAMS = Object.freeze({ ...params });
@@ -692,8 +692,7 @@
         if (x < 0 || x > 1 || y < 0 || y > 1) return;
 
         editor.points.push({ x, y });
-        renderPointsList();
-        drawEditor();
+        renderPointsList(); drawEditor();
       }
 
       function resetEditor() { editor.points = []; renderPointsList(); drawEditor(); }
