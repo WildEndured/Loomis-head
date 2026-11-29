@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Генератор геометрии головы (SVG)</title>
+  <title>Генератор геометрии головы (SVG 2.5D)</title>
   <style>
     :root {
       --bg-color: #f4f6f8;
@@ -194,7 +194,7 @@
 <body>
 
   <header>
-    <h1>Генератор геометрии головы</h1>
+    <h1>Генератор геометрии головы (2.5D)</h1>
     <div class="header-buttons">
       <button class="btn btn-secondary" id="exportBtn">В консоль</button>
       <button class="btn btn-success" id="downloadBtn">Скачать SVG</button>
@@ -217,12 +217,13 @@
       <button class="btn btn-secondary" id="resetBtn" style="width: 100%;">Сбросить параметры</button>
       
       <div class="legend">
-        <div class="legend-title">Индекс и легенда элементов:</div>
-        <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Горизонтальные направляющие пропорций</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка (L0–L3)</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Точки прикрепления челюсти к черепу</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Угловые точки нижней челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#16a34a"></div> <b>L4:</b> Уровень подбородка (ширина задаётся отдельно)</div>
+        <div class="legend-title">Индекс и легенда:</div>
+        <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Горизонтальные направляющие</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка</div>
+        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Точки прикрепления челюсти</div>
+        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Угловые точки челюсти</div>
+        <div class="legend-item"><div class="dot" style="background:#16a34a"></div> <b>L4:</b> Уровень подбородка</div>
+        <div class="legend-item" style="margin-top:0.5rem; font-style:italic; color:#6b7280;">💡 Используйте ползунок "Rotation", чтобы вращать голову на 360°. Дальняя сторона автоматически становится бледнее.</div>
       </div>
     </div>
   </div>
@@ -244,6 +245,7 @@
       const MIN_GAP_L4_L5 = 0.05;
 
       const params = {
+        rotation: 0, // Новый параметр: угол поворота от -180 до 180
         topShift: 0,
         bottomShift: 0,
         widthMul: 1.0,
@@ -351,20 +353,77 @@
         const right = getJawSide(1);
         const left = getJawSide(-1);
 
-        return {
+        const baseHead = {
           headH, topY, bottomY, cx,
           l0, l3, l4,
           cy, rx, ry,
           chinY: l4,
           chinLeftX, chinRightX,
+          jaw: { right, left },
+        };
+
+        // --- 2.5D ВРАЩЕНИЕ ---
+        const rotRad = (params.rotation * Math.PI) / 180;
+        const cos = Math.cos(rotRad);
+        const sin = Math.sin(rotRad);
+
+        // Функция проекции X-координаты из 3D в 2D
+        // frontOffset: положение во фронтальном виде
+        // profileOffset: положение в профильном виде
+        const getX = (frontOffset, profileOffset) => {
+          return cx + (frontOffset * cos + profileOffset * sin);
+        };
+
+        // Базовые оффсеты для правой стороны
+        const r_front_attach = baseHead.rx * 0.85;
+        const r_profile_attach = baseHead.rx * 0.15; // В профиле точка уходит к "затылку"
+        const r_front_angle = baseHead.jaw.right.angle.x - cx;
+        const r_profile_angle = baseHead.rx * 0.5;
+        const r_front_chin = baseHead.chinRightX - cx;
+        const r_profile_chin = baseHead.rx * 0.85; // Подбородок выступает в профиль
+
+        // Базовые оффсеты для левой стороны (зеркальны)
+        const l_front_attach = baseHead.jaw.left.attach.x - cx;
+        const l_profile_attach = -baseHead.rx * 0.15;
+        const l_front_angle = baseHead.jaw.left.angle.x - cx;
+        const l_profile_angle = -baseHead.rx * 0.5;
+        const l_front_chin = baseHead.chinLeftX - cx;
+        const l_profile_chin = -baseHead.rx * 0.85;
+
+        // Проецируем координаты
+        const proj_r_attach_x = getX(r_front_attach, r_profile_attach);
+        const proj_r_angle_x = getX(r_front_angle, r_profile_angle);
+        const proj_r_chin_x = getX(r_front_chin, r_profile_chin);
+
+        const proj_l_attach_x = getX(l_front_attach, l_profile_attach);
+        const proj_l_angle_x = getX(l_front_angle, l_profile_angle);
+        const proj_l_chin_x = getX(l_front_chin, l_profile_chin);
+
+        // Сужение черепа при повороте (с минимальной толщиной профиля)
+        const profileThickness = baseHead.rx * 0.25;
+        const currentRx = (baseHead.rx * Math.abs(cos)) + profileThickness;
+
+        // Определяем, какая сторона ближе к зрителю для правильного порядка отрисовки
+        const isRightLeading = sin > 0;
+        const frontVisibility = Math.max(0.15, cos); // Для фронтальных элементов
+        const backVisibility = Math.max(0.15, -cos); // Для задних элементов
+
+        return {
+          ...baseHead,
+          rx: currentRx, // Перезаписываем ширину черепа с учетом поворота
           jaw: {
-            attachRight: right.attach,
-            attachLeft: left.attach,
-            angleRight: right.angle,
-            angleLeft: left.angle,
-            chinRight: right.chin,
-            chinLeft: left.chin,
+            attachRight: { x: proj_r_attach_x, y: baseHead.jaw.right.attach.y },
+            angleRight: { x: proj_r_angle_x, y: baseHead.jaw.right.angle.y },
+            chinRight: { x: proj_r_chin_x, y: baseHead.jaw.right.chin.y },
+            attachLeft: { x: proj_l_attach_x, y: baseHead.jaw.left.attach.y },
+            angleLeft: { x: proj_l_angle_x, y: baseHead.jaw.left.angle.y },
+            chinLeft: { x: proj_l_chin_x, y: baseHead.jaw.left.chin.y },
           },
+          rotationInfo: {
+            isRightLeading,
+            frontVisibility,
+            backVisibility
+          }
         };
       }
 
@@ -407,57 +466,90 @@
           stroke: '#c0c4c9', 'stroke-width': 2,
           'stroke-dasharray': '8 12',
         }));
-
-        const mR = h.headH * 0.012;
-        const points = [
-          { p: h.jaw.attachRight, color: '#2563eb' },
-          { p: h.jaw.attachLeft, color: '#2563eb' },
-          { p: h.jaw.angleRight, color: '#dc2626' },
-          { p: h.jaw.angleLeft, color: '#dc2626' },
-        ];
-        for (const { p, color } of points) {
-          grid.appendChild(svgEl('circle', {
-            cx: p.x, cy: p.y, r: mR,
-            fill: color, opacity: 0.85,
-          }));
-          // Добавляем обводку для лучшей видимости точек
-          grid.appendChild(svgEl('circle', {
-            cx: p.x, cy: p.y, r: mR,
-            fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5,
-          }));
-        }
       }
 
       function drawHead(h) {
         const { headGroup } = els;
         clear(headGroup);
 
-        // Черепная коробка
+        const rotInfo = h.rotationInfo;
+        const r = h.jaw;
+
+        // 1. Черепная коробка
         headGroup.appendChild(svgEl('ellipse', {
           cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, 
           fill: 'none', stroke: '#1f2937', 'stroke-width': 3
         }));
 
-        // Подбородок
+        // Вспомогательная функция для отрисовки стороны челюсти
+        function createJawPath(side, isLeading) {
+          const pts = side === 'right'
+            ? `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`
+            : `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`;
+
+          const strokeWidth = isLeading ? 3 : 1.5;
+          const opacity = isLeading ? 1.0 : 0.35;
+          const color = isLeading ? '#1f2937' : '#9ca3af';
+          const dash = isLeading ? 'none' : '4 4';
+
+          return svgEl('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: color,
+            'stroke-width': strokeWidth,
+            'stroke-linejoin': 'round',
+            'stroke-opacity': opacity,
+            'stroke-dasharray': dash
+          });
+        }
+
+        // 2. Рисуем "дальнюю" сторону челюсти первой (чтобы она была позади)
+        const backSide = rotInfo.isRightLeading ? 'left' : 'right';
+        headGroup.appendChild(createJawPath(backSide, false));
+
+        // 3. Линия подбородка (с затуханием при повороте в профиль)
         headGroup.appendChild(svgEl('line', {
-          x1: h.chinLeftX, y1: h.chinY,
-          x2: h.chinRightX, y2: h.chinY,
-          fill: 'none', stroke: '#1f2937', 'stroke-width': 3
+          x1: r.chinLeft.x, y1: h.chinY,
+          x2: r.chinRight.x, y2: h.chinY,
+          fill: 'none', stroke: '#1f2937', 'stroke-width': 3,
+          'stroke-opacity': rotInfo.frontVisibility
         }));
 
-        const r = h.jaw;
+        // 4. Рисуем "ближнюю" сторону челюсти последней (чтобы она была сверху)
+        const frontSide = rotInfo.isRightLeading ? 'right' : 'left';
+        headGroup.appendChild(createJawPath(frontSide, true));
 
-        // Правая сторона челюсти
-        headGroup.appendChild(svgEl('polyline', {
-          points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`,
-          fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
-        }));
+        // 5. Точки (маркеры)
+        const mR = h.headH * 0.012;
+        const points = [
+          { p: r.attachRight, color: '#2563eb', leading: rotInfo.isRightLeading },
+          { p: r.attachLeft, color: '#2563eb', leading: !rotInfo.isRightLeading },
+          { p: r.angleRight, color: '#dc2626', leading: rotInfo.isRightLeading },
+          { p: r.angleLeft, color: '#dc2626', leading: !rotInfo.isRightLeading },
+        ];
 
-        // Левая сторона челюсти
-        headGroup.appendChild(svgEl('polyline', {
-          points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`,
-          fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
-        }));
+        // Сначала рисуем точки дальней стороны (бледные)
+        for (const { p, color, leading } of points) {
+          if (!leading) {
+            headGroup.appendChild(svgEl('circle', {
+              cx: p.x, cy: p.y, r: mR * 0.8,
+              fill: color, opacity: 0.3
+            }));
+          }
+        }
+        // Затем рисуем точки ближней стороны (яркие, с обводкой)
+        for (const { p, color, leading } of points) {
+          if (leading) {
+            headGroup.appendChild(svgEl('circle', {
+              cx: p.x, cy: p.y, r: mR,
+              fill: color, opacity: 0.9
+            }));
+            headGroup.appendChild(svgEl('circle', {
+              cx: p.x, cy: p.y, r: mR,
+              fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5
+            }));
+          }
+        }
       }
 
       function update(geo) {
@@ -520,13 +612,16 @@
         group.className = 'control-group';
 
         const label = document.createElement('label');
-        const displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-        label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
+        const displayName = key === 'rotation' ? 'Вращение (Rotation)' : key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        const displayValue = key === 'rotation' ? `${defaultValue}°` : defaultValue.toFixed(2);
+        label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${displayValue}</span>`;
 
         const input = document.createElement('input');
         input.type = 'range';
         
-        if (key.includes('Mul')) {
+        if (key === 'rotation') {
+          input.min = -180; input.max = 180; input.step = 1;
+        } else if (key.includes('Mul')) {
           input.min = 0.1; input.max = 2.0; input.step = 0.01;
         } else if (key.includes('Width') || key.includes('Length') || key.includes('Height')) {
           input.min = 0.0; input.max = 1.0; input.step = 0.01;
@@ -539,7 +634,8 @@
 
         input.addEventListener('input', (e) => {
           const newVal = parseFloat(e.target.value);
-          document.getElementById(`val-${key}`).textContent = newVal.toFixed(2);
+          const displayVal = key === 'rotation' ? `${newVal}°` : newVal.toFixed(2);
+          document.getElementById(`val-${key}`).textContent = displayVal;
           window.Head.setParams({ [key]: newVal });
           render();
         });
@@ -565,7 +661,8 @@
         for (const [key, value] of Object.entries(newParams)) {
           if (inputRefs[key]) {
             inputRefs[key].value = value;
-            document.getElementById(`val-${key}`).textContent = value.toFixed(2);
+            const displayVal = key === 'rotation' ? `${value}°` : value.toFixed(2);
+            document.getElementById(`val-${key}`).textContent = displayVal;
           }
         }
         render();
@@ -582,7 +679,6 @@
         const serializer = new XMLSerializer();
         let source = serializer.serializeToString(svg);
         
-        // Гарантируем наличие пространств имен
         if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
           source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
         }
@@ -595,7 +691,7 @@
         
         const link = document.createElement("a");
         link.href = url;
-        link.download = "head_geometry.svg";
+        link.download = "head_geometry_2.5d.svg";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
