@@ -535,7 +535,6 @@
       }
 
       function drawCircleOnly(geo) {
-        // Только круг + сетка (без челюсти) — для профиля
         if (!ensureDom()) return;
         if (!geo || !Number.isFinite(geo.headHeight) || !Number.isFinite(geo.centerX)) return;
         const h = computeHead(geo);
@@ -598,14 +597,9 @@
 
       function getView() { return currentView; }
 
-      document.addEventListener('DOMContentLoaded', () => {
-        document.querySelectorAll('.view-btn').forEach(btn => {
-          btn.addEventListener('click', () => setView(btn.dataset.view));
-        });
-        setView('front');
-      });
+      function getBaseGeometry() { return baseGeometry; }
 
-      window.View = { setView, getView };
+      window.View = { setView, getView, getBaseGeometry };
     })();
   </script>
 
@@ -918,6 +912,7 @@
   <script>
     const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
     const inputRefs = {};
+
     function render() {
       if (window.Head && window.View) {
         if (window.View.getView() === 'front') {
@@ -955,6 +950,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls();
+      render(); // ← ВОТ ЭТО БЫЛО ПРОПУЩЕНО
 
       document.getElementById('resetBtn').addEventListener('click', () => {
         window.Head.resetParams();
@@ -993,6 +989,13 @@
         const link = document.createElement("a");
         link.href = url; link.download = "head_geometry.svg";
         document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      });
+
+      // Кнопки вида
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (window.View) window.View.setView(btn.dataset.view);
+        });
       });
     });
   </script>
