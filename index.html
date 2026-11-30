@@ -406,6 +406,7 @@
         jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
       };
       
+      // ✅ Пресеты left/right теперь идентичны front — круг идеально ровный
       const PRESETS = {
         front: {
           topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
@@ -413,19 +414,22 @@
           jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
         },
         left: {
-          topShift: 0, bottomShift: 0, widthMul: 0.45, radiusMul: 1.0,
-          chinHeightShift: 0.05, chinWidth: 0.02,
-          jawAttach: -0.80, jawLength: 0.45, jawAngleWidth: -0.15,
+          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
+          chinHeightShift: 0, chinWidth: 0.10,
+          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
         },
         right: {
-          topShift: 0, bottomShift: 0, widthMul: 0.45, radiusMul: 1.0,
-          chinHeightShift: 0.05, chinWidth: 0.02,
-          jawAttach: 0.80, jawLength: 0.45, jawAngleWidth: -0.15,
+          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
+          chinHeightShift: 0, chinWidth: 0.10,
+          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
         }
       };
 
       const DEFAULT_PARAMS = Object.freeze({ ...PRESETS.front });
       let els = null;
+
+      // ✅ Текущий ракурс — управляет отрисовкой
+      let currentView = 'front';
 
       function ensureDom() {
         if (els) return els;
@@ -534,6 +538,9 @@
 
         grid.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
 
+        // ✅ В профилях точки крепления челюсти не рисуем
+        if (currentView !== 'front') return;
+
         const mR = h.headH * 0.012;
         const points = [
           { p: h.jaw.attachRight, color: '#2563eb' }, { p: h.jaw.attachLeft, color: '#2563eb' },
@@ -547,7 +554,14 @@
 
       function drawHead(h) {
         const { headGroup } = els; clear(headGroup);
+
+        // Эллипс (череп) — рисуется всегда
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
+
+        // ✅ В профилях — только круг, без челюсти и подбородка
+        if (currentView !== 'front') return;
+
+        // Анфас — дорисовываем подбородок и линии челюсти
         headGroup.appendChild(svgEl('line', { x1: h.chinLeftX, y1: h.chinY, x2: h.chinRightX, y2: h.chinY, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
         const r = h.jaw;
         headGroup.appendChild(svgEl('polyline', { points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
@@ -568,10 +582,12 @@
         if (!patch) return;
         for (const k in params) if (typeof patch[k] === 'number' && isFinite(patch[k])) params[k] = patch[k];
       }
-      function resetParams() { Object.assign(params, DEFAULT_PARAMS); }
+      function resetParams() { Object.assign(params, DEFAULT_PARAMS); currentView = 'front'; }
+
       function applyPreset(presetName) {
         const preset = PRESETS[presetName];
         if (!preset) return;
+        currentView = presetName;   // ✅ запоминаем ракурс
         Object.assign(params, preset);
       }
 
