@@ -406,7 +406,6 @@
         jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
       };
       
-      // ✅ Пресеты left/right теперь идентичны front — круг идеально ровный
       const PRESETS = {
         front: {
           topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
@@ -417,6 +416,15 @@
           topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
           chinHeightShift: 0, chinWidth: 0.10,
           jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
+          // Точки с вашего скриншота. P0 и P5 будут привязаны к кругу
+          profileJaw: [
+            { id: 'P0', x: 264, y: 368 }, 
+            { id: 'P1', x: 268, y: 407 },
+            { id: 'P2', x: 229, y: 423 },
+            { id: 'P3', x: 272, y: 517 },
+            { id: 'P4', x: 385, y: 490 },
+            { id: 'P5', x: 397, y: 443 }  
+          ]
         },
         right: {
           topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
@@ -427,8 +435,6 @@
 
       const DEFAULT_PARAMS = Object.freeze({ ...PRESETS.front });
       let els = null;
-
-      // ✅ Текущий ракурс — управляет отрисовкой
       let currentView = 'front';
 
       function ensureDom() {
@@ -520,6 +526,27 @@
         };
       }
 
+      // Вычисление точек профиля с привязкой P0 и P5 к эллипсу
+      function getProfilePoints(h) {
+        const pts = PRESETS.left.profileJaw;
+        if (!pts) return [];
+
+        return pts.map(p => {
+          if (p.id === 'P0' || p.id === 'P5') {
+            // Находим угол точки относительно центра и проецируем на контур эллипса
+            const dx = p.x - h.cx;
+            const dy = p.y - h.cy;
+            const angle = Math.atan2(dy / h.ry, dx / h.rx);
+            return {
+              id: p.id,
+              x: h.cx + h.rx * Math.cos(angle),
+              y: h.cy + h.ry * Math.sin(angle)
+            };
+          }
+          return { ...p };
+        });
+      }
+
       function drawGrid(h) {
         const { grid } = els; clear(grid);
         const lineX1 = h.cx - h.headH * 0.75, lineX2 = h.cx + h.headH * 0.75;
@@ -538,17 +565,25 @@
 
         grid.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
 
-        // ✅ В профилях точки крепления челюсти не рисуем
-        if (currentView !== 'front') return;
-
-        const mR = h.headH * 0.012;
-        const points = [
-          { p: h.jaw.attachRight, color: '#2563eb' }, { p: h.jaw.attachLeft, color: '#2563eb' },
-          { p: h.jaw.angleRight, color: '#dc2626' }, { p: h.jaw.angleLeft, color: '#dc2626' },
-        ];
-        for (const { p, color } of points) {
-          grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: color, opacity: 0.85 }));
-          grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
+        if (currentView === 'front') {
+          const mR = h.headH * 0.012;
+          const points = [
+            { p: h.jaw.attachRight, color: '#2563eb' }, { p: h.jaw.attachLeft, color: '#2563eb' },
+            { p: h.jaw.angleRight, color: '#dc2626' }, { p: h.jaw.angleLeft, color: '#dc2626' },
+          ];
+          for (const { p, color } of points) {
+            grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: color, opacity: 0.85 }));
+            grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
+          }
+        } else if (currentView === 'left') {
+          // Точки профиля для наглядности (оранжевые)
+          const profilePts = getProfilePoints(h);
+          profilePts.forEach(pt => {
+            grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
+            const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
+            t.textContent = pt.id;
+            grid.appendChild(t);
+          });
         }
       }
 
@@ -558,14 +593,26 @@
         // Эллипс (череп) — рисуется всегда
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
-        // ✅ В профилях — только круг, без челюсти и подбородка
-        if (currentView !== 'front') return;
-
-        // Анфас — дорисовываем подбородок и линии челюсти
-        headGroup.appendChild(svgEl('line', { x1: h.chinLeftX, y1: h.chinY, x2: h.chinRightX, y2: h.chinY, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
-        const r = h.jaw;
-        headGroup.appendChild(svgEl('polyline', { points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-        headGroup.appendChild(svgEl('polyline', { points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+        if (currentView === 'front') {
+          headGroup.appendChild(svgEl('line', { x1: h.chinLeftX, y1: h.chinY, x2: h.chinRightX, y2: h.chinY, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
+          const r = h.jaw;
+          headGroup.appendChild(svgEl('polyline', { points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+          headGroup.appendChild(svgEl('polyline', { points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+        } 
+        else if (currentView === 'left') {
+          // Отрисовка челюсти левого профиля строго ломаной линией (polyline)
+          const profilePts = getProfilePoints(h);
+          if (profilePts.length > 0) {
+            const pointsStr = profilePts.map(p => `${p.x},${p.y}`).join(' ');
+            headGroup.appendChild(svgEl('polyline', {
+              points: pointsStr,
+              fill: 'none',
+              stroke: '#1f2937',
+              'stroke-width': 3,
+              'stroke-linejoin': 'round'
+            }));
+          }
+        }
       }
 
       function update(geo) {
@@ -587,7 +634,7 @@
       function applyPreset(presetName) {
         const preset = PRESETS[presetName];
         if (!preset) return;
-        currentView = presetName;   // ✅ запоминаем ракурс
+        currentView = presetName;
         Object.assign(params, preset);
       }
 
