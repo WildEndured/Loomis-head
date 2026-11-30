@@ -202,7 +202,6 @@
       flex: 1;
     }
 
-    /* Стили для кнопок ракурса */
     .view-buttons {
       display: flex;
       gap: 0.5rem;
@@ -229,7 +228,6 @@
       border-color: var(--accent-color);
     }
 
-    /* Стили для списка точек */
     .points-list {
       max-height: 200px;
       overflow-y: auto;
@@ -321,7 +319,6 @@
 
     <div class="controls-panel" id="controlsPanel">
       
-      <!-- Секция: Подложка -->
       <div class="panel-section">
         <div class="panel-title">🖼️ Подложка (Референс)</div>
         <input type="file" id="bgFileInput" accept="image/*">
@@ -345,7 +342,6 @@
         <button class="btn btn-secondary" id="clearBgBtn" style="width: 100%; margin-top: 0.5rem;">Удалить подложку</button>
       </div>
 
-      <!-- Секция: Ракурс -->
       <div class="panel-section">
         <div class="panel-title">🔄 Ракурс</div>
         <div class="view-buttons">
@@ -355,7 +351,6 @@
         </div>
       </div>
 
-      <!-- Секция: Ломаная кривая -->
       <div class="panel-section">
         <div class="panel-title">✏️ Ломаная / Кривая</div>
         
@@ -379,14 +374,12 @@
         </div>
       </div>
 
-      <!-- Секция: Параметры головы -->
       <div class="panel-section">
         <div class="panel-title">⚙️ Параметры головы</div>
         <div id="controlsList"></div>
         <button class="btn btn-secondary" id="resetBtn" style="width: 100%;">Сбросить параметры</button>
       </div>
       
-      <!-- Легенда -->
       <div class="legend">
         <div class="panel-title">📖 Индекс элементов</div>
         <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Направляющие пропорций</div>
@@ -413,7 +406,6 @@
         jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
       };
       
-      // Пресеты ракурсов
       const PRESETS = {
         front: {
           topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
@@ -762,7 +754,6 @@
       }
     }
 
-    // --- ЛОГИКА ПОДЛОЖКИ ---
     const bgState = { src: null, opacity: 0.5, scale: 1.0, x: 0, y: 0 };
     const bgImageEl = document.getElementById('bgImage');
     const bgFileInput = document.getElementById('bgFileInput');
@@ -807,19 +798,15 @@
       updateBgTransform();
     });
 
-    // --- ЛОГИКА РАКУРСОВ ---
     const viewButtons = document.querySelectorAll('.view-btn');
     viewButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        // Обновляем UI кнопок
         viewButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         
-        // Применяем пресет
         const viewName = btn.getAttribute('data-view');
         window.Head.applyPreset(viewName);
         
-        // Обновляем ползунки в интерфейсе
         const newParams = window.Head.getParams();
         for (const [key, value] of Object.entries(newParams)) {
           if (inputRefs[key]) {
@@ -827,12 +814,10 @@
             document.getElementById(`val-${key}`).textContent = value.toFixed(2);
           }
         }
-        
         render();
       });
     });
 
-    // --- ЛОГИКА ЛОМАНОЙ КРИВОЙ ---
     const canvasContainer = document.getElementById('canvasContainer');
     const mainSvg = document.getElementById('mainSvg');
     const toggleDrawBtn = document.getElementById('toggleDrawBtn');
@@ -904,14 +889,12 @@
       });
     });
 
-    // --- ОБЩИЕ КНОПКИ ---
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls();
       render();
 
       document.getElementById('resetBtn').addEventListener('click', () => {
-        // Сброс возвращает к Анфасу
         viewButtons.forEach(b => b.classList.remove('active'));
         document.querySelector('[data-view="front"]').classList.add('active');
         
