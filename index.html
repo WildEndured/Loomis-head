@@ -247,8 +247,8 @@
         <div class="legend-item"><div class="dot" style="background:#d1d5db"></div> <b>1:</b> Подложка-референс</div>
         <div class="legend-item"><div class="dot" style="background:#1f2937"></div> <b>2:</b> Круг черепа + направляющие L0–L5</div>
         <div class="legend-item"><div class="dot" style="background:#059669"></div> <b>3:</b> Переносица (L2 → L2.5)</div>
-        <div class="legend-item"><div class="dot" style="background:#0891b2"></div> <b>4:</b> Нос (в глубину)</div>
-        <div class="legend-item"><div class="dot" style="background:#7c3aed"></div> <b>5:</b> От носа до L4 (подбородок)</div>
+        <div class="legend-item"><div class="dot" style="background:#0891b2"></div> <b>4:</b> Нос (вниз + вглубь)</div>
+        <div class="legend-item"><div class="dot" style="background:#7c3aed"></div> <b>5:</b> От носа к L4 (подбородок)</div>
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>6:</b> Точки прикрепления скулы</div>
         <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>7:</b> Угловые точки скулы</div>
         <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>8:</b> Кривая Безье (ваш контур)</div>
@@ -256,7 +256,7 @@
     </div>
   </div>
 
-  <!-- МОДУЛЬ HEAD.JS — схема Лумиса -->
+  <!-- МОДУЛЬ HEAD.JS — схема Лумиса (исправленная) -->
   <script>
     (function () {
       'use strict';
@@ -275,8 +275,8 @@
         jawAttach: 0.20,
         jawLength: 0.35,
         jawAngleWidth: -0.30,
-        noseLength: 0.5,      // длина носа относительно переносицы
-        noseDepth: 0.8,       // насколько нос выступает вперёд
+        noseLength: 0.5,      // длина носа (Y-компонента, видна в анфасе)
+        noseDepth: 0.8,       // выступ носа вперёд (Z-компонента, видна в профиле)
         philtrumDepth: 0.6,   // наклон линии от носа к L4
       };
       const DEFAULT_PARAMS = Object.freeze({ ...params });
@@ -304,6 +304,14 @@
       }
       function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+      // 3D-проекция точки на экран
+      function projectPoint(p3d, cx, cos, sin) {
+        return {
+          x: cx + (p3d.x - cx) * cos + p3d.z * sin,
+          y: p3d.y
+        };
+      }
+
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
         let l0 = topY + L0_BASE * headH + params.topShift * headH;
@@ -328,23 +336,25 @@
         // L2 и L2.5
         const l2 = l0 + (l3 - l0) * 2 / 3;
         const l25 = (l2 + l3) / 2;
-        const bridgeLength = l25 - l2; // длина переносицы
+        const bridgeLength = l25 - l2;
 
-        // === НОВЫЕ ТОЧКИ ЛИЦА (3D-координаты) ===
-        // Переносица: от центра L2 вниз до L2.5 (на оси симметрии, z=0)
-        const bridge = {
-          top: { x: cx, y: l2, z: 0 },
-          bottom: { x: cx, y: l25, z: 0 }
-        };
+        // === 3D-ТОЧКИ ЛИЦА ===
+        // Переносица: от L2 (верх) до L2.5 (низ), на оси симметрии, z=0
+        const bridgeTop = { x: cx, y: l2, z: 0 };
+        const bridgeBottom = { x: cx, y: l25, z: 0 };
 
-        // Нос: от переносицы в глубину (к зрителю) на ту же длину
+        // Нос: от корня носа (bridgeBottom) идёт ВНИЗ (Y+) и ВПЕРЁД (Z+)
+        // В анфасе видна Y-компонента (вертикаль), в профиле — Z-компонента (горизонталь)
+        const noseLengthPx = bridgeLength * params.noseLength;
+        const noseDepthPx = noseLengthPx * params.noseDepth;
         const noseTip = {
           x: cx,
-          y: l25,
-          z: bridgeLength * params.noseDepth * params.noseLength
+          y: l25 + noseLengthPx,
+          z: noseDepthPx
         };
 
-        // От кончика носа до L4: линия под наклоном в глубину
+        // От кончика носа к L4: идёт вниз и немного назад (к голове)
+        const philtrumLength = l4 - noseTip.y;
         const philtrumBase = {
           x: cx,
           y: l4,
@@ -377,20 +387,19 @@
         // 3D-проекция
         const rotRad = (params.rotation * Math.PI) / 180;
         const cos = Math.cos(rotRad), sin = Math.sin(rotRad);
-        const projectX = (x3d, z3d) => cx + (x3d - cx) * cos + z3d * sin;
 
-        const projBridgeTop = { x: projectX(bridge.top.x, bridge.top.z), y: bridge.top.y };
-        const projBridgeBottom = { x: projectX(bridge.bottom.x, bridge.bottom.z), y: bridge.bottom.y };
-        const projNoseTip = { x: projectX(noseTip.x, noseTip.z), y: noseTip.y };
-        const projPhiltrumBase = { x: projectX(philtrumBase.x, philtrumBase.z), y: philtrumBase.y };
+        const projBridgeTop = projectPoint(bridgeTop, cx, cos, sin);
+        const projBridgeBottom = projectPoint(bridgeBottom, cx, cos, sin);
+        const projNoseTip = projectPoint(noseTip, cx, cos, sin);
+        const projPhiltrumBase = projectPoint(philtrumBase, cx, cos, sin);
 
-        const projRAttach = { x: projectX(right.attach.x, right.attach.z), y: right.attach.y };
-        const projRAngle = { x: projectX(right.angle.x, right.angle.z), y: right.angle.y };
-        const projRChin = { x: projectX(right.chin.x, right.chin.z), y: right.chin.y };
+        const projRAttach = projectPoint(right.attach, cx, cos, sin);
+        const projRAngle = projectPoint(right.angle, cx, cos, sin);
+        const projRChin = projectPoint(right.chin, cx, cos, sin);
 
-        const projLAttach = { x: projectX(left.attach.x, left.attach.z), y: left.attach.y };
-        const projLAngle = { x: projectX(left.angle.x, left.angle.z), y: left.angle.y };
-        const projLChin = { x: projectX(left.chin.x, left.chin.z), y: left.chin.y };
+        const projLAttach = projectPoint(left.attach, cx, cos, sin);
+        const projLAngle = projectPoint(left.angle, cx, cos, sin);
+        const projLChin = projectPoint(left.chin, cx, cos, sin);
 
         const isRightLeading = sin > 0;
 
@@ -436,6 +445,7 @@
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
         // === ПЕРЕНОСИЦА === (L2 → L2.5, видна только в профиле)
+        // В анфасе схлопывается в точку (на оси симметрии)
         const bridgeOpacity = absSin * 0.8;
         if (bridgeOpacity > 0.05) {
           headGroup.appendChild(svgEl('line', {
@@ -445,8 +455,9 @@
           }));
         }
 
-        // === НОС === (от переносицы в глубину, виден только в профиле)
-        const noseOpacity = absSin * 0.9;
+        // === НОС === (от переносицы вниз + вглубь)
+        // В анфасе видна Y-компонента (вертикаль), в профиле — Z-компонента (горизонталь)
+        const noseOpacity = Math.max(absSin, absCos) * 0.9;
         if (noseOpacity > 0.05) {
           headGroup.appendChild(svgEl('line', {
             x1: h.bridge.bottom.x, y1: h.bridge.bottom.y,
@@ -461,7 +472,7 @@
         }
 
         // === ОТ НОСА ДО L4 === (под наклоном в глубину)
-        const philtrumOpacity = absSin * 0.85;
+        const philtrumOpacity = Math.max(absSin, absCos) * 0.85;
         if (philtrumOpacity > 0.05) {
           headGroup.appendChild(svgEl('line', {
             x1: h.noseTip.x, y1: h.noseTip.y,
