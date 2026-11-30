@@ -202,6 +202,33 @@
       flex: 1;
     }
 
+    /* Стили для кнопок ракурса */
+    .view-buttons {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .view-btn {
+      flex: 1;
+      padding: 0.5rem;
+      background-color: #f3f4f6;
+      color: #374151;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .view-btn:hover {
+      background-color: #e5e7eb;
+    }
+    .view-btn.active {
+      background-color: var(--accent-color);
+      color: white;
+      border-color: var(--accent-color);
+    }
+
     /* Стили для списка точек */
     .points-list {
       max-height: 200px;
@@ -318,13 +345,23 @@
         <button class="btn btn-secondary" id="clearBgBtn" style="width: 100%; margin-top: 0.5rem;">Удалить подложку</button>
       </div>
 
+      <!-- Секция: Ракурс -->
+      <div class="panel-section">
+        <div class="panel-title">🔄 Ракурс</div>
+        <div class="view-buttons">
+          <button class="view-btn active" data-view="front">Анфас</button>
+          <button class="view-btn" data-view="left">Левый профиль</button>
+          <button class="view-btn" data-view="right">Правый профиль</button>
+        </div>
+      </div>
+
       <!-- Секция: Ломаная кривая -->
       <div class="panel-section">
         <div class="panel-title">✏️ Ломаная / Кривая</div>
         
         <div class="control-group row">
           <input type="checkbox" id="drawModeToggle">
-          <label for="drawModeToggle" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Режим рисования (клик по холсту)</label>
+          <label for="drawModeToggle" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Режим рисования</label>
         </div>
         
         <div class="control-group row" style="margin-bottom: 1rem;">
@@ -333,7 +370,7 @@
         </div>
 
         <div id="polylinePointsList" class="points-list">
-          <p style="color: #9ca3af; font-size: 0.8rem; text-align: center; margin: 1rem 0;">Точки не заданы. Включите режим рисования и кликайте по холсту.</p>
+          <p style="color: #9ca3af; font-size: 0.8rem; text-align: center; margin: 1rem 0;">Точки не заданы.</p>
         </div>
         
         <div class="btn-row">
@@ -375,7 +412,27 @@
         chinHeightShift: 0, chinWidth: 0.10,
         jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
       };
-      const DEFAULT_PARAMS = Object.freeze({ ...params });
+      
+      // Пресеты ракурсов
+      const PRESETS = {
+        front: {
+          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
+          chinHeightShift: 0, chinWidth: 0.10,
+          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
+        },
+        left: {
+          topShift: 0, bottomShift: 0, widthMul: 0.45, radiusMul: 1.0,
+          chinHeightShift: 0.05, chinWidth: 0.02,
+          jawAttach: -0.80, jawLength: 0.45, jawAngleWidth: -0.15,
+        },
+        right: {
+          topShift: 0, bottomShift: 0, widthMul: 0.45, radiusMul: 1.0,
+          chinHeightShift: 0.05, chinWidth: 0.02,
+          jawAttach: 0.80, jawLength: 0.45, jawAngleWidth: -0.15,
+        }
+      };
+
+      const DEFAULT_PARAMS = Object.freeze({ ...PRESETS.front });
       let els = null;
 
       function ensureDom() {
@@ -520,8 +577,13 @@
         for (const k in params) if (typeof patch[k] === 'number' && isFinite(patch[k])) params[k] = patch[k];
       }
       function resetParams() { Object.assign(params, DEFAULT_PARAMS); }
+      function applyPreset(presetName) {
+        const preset = PRESETS[presetName];
+        if (!preset) return;
+        Object.assign(params, preset);
+      }
 
-      window.Head = { update, getParams, setParams, resetParams, DEFAULT_PARAMS, lastGeometry: null };
+      window.Head = { update, getParams, setParams, resetParams, applyPreset, DEFAULT_PARAMS, lastGeometry: null };
     })();
   </script>
 
@@ -580,7 +642,6 @@
             return;
           }
 
-          // Рисуем линию или кривую
           if (this.isSmooth && this.points.length >= 2) {
             const pathData = this.buildSmoothPath(this.points);
             const path = document.createElementNS(NS, 'path');
@@ -602,7 +663,6 @@
             layer.appendChild(poly);
           }
 
-          // Рисуем точки и подписи
           this.points.forEach((p, i) => {
             const circle = document.createElementNS(NS, 'circle');
             circle.setAttribute('cx', p.x);
@@ -611,7 +671,7 @@
             circle.setAttribute('fill', '#f59e0b');
             circle.setAttribute('stroke', '#ffffff');
             circle.setAttribute('stroke-width', '2');
-            circle.style.pointerEvents = 'none'; // Чтобы клики проходили сквозь точки на SVG
+            circle.style.pointerEvents = 'none';
             layer.appendChild(circle);
 
             const text = document.createElementNS(NS, 'text');
@@ -747,6 +807,31 @@
       updateBgTransform();
     });
 
+    // --- ЛОГИКА РАКУРСОВ ---
+    const viewButtons = document.querySelectorAll('.view-btn');
+    viewButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        // Обновляем UI кнопок
+        viewButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        // Применяем пресет
+        const viewName = btn.getAttribute('data-view');
+        window.Head.applyPreset(viewName);
+        
+        // Обновляем ползунки в интерфейсе
+        const newParams = window.Head.getParams();
+        for (const [key, value] of Object.entries(newParams)) {
+          if (inputRefs[key]) {
+            inputRefs[key].value = value;
+            document.getElementById(`val-${key}`).textContent = value.toFixed(2);
+          }
+        }
+        
+        render();
+      });
+    });
+
     // --- ЛОГИКА ЛОМАНОЙ КРИВОЙ ---
     const canvasContainer = document.getElementById('canvasContainer');
     const mainSvg = document.getElementById('mainSvg');
@@ -781,11 +866,9 @@
       PolylineEditor.render();
     });
 
-    // Обработчик клика по SVG с точным расчетом координат
     mainSvg.addEventListener('click', (e) => {
       if (!PolylineEditor.isDrawing) return;
       
-      // Разрешаем добавление точки только при клике на фон или подложку
       const target = e.target;
       if (target === mainSvg || target.id === 'bgImage' || target.id === 'headsLayer' || target.id === 'headGridLayer') {
         const pt = mainSvg.createSVGPoint();
@@ -828,6 +911,10 @@
       render();
 
       document.getElementById('resetBtn').addEventListener('click', () => {
+        // Сброс возвращает к Анфасу
+        viewButtons.forEach(b => b.classList.remove('active'));
+        document.querySelector('[data-view="front"]').classList.add('active');
+        
         window.Head.resetParams();
         const newParams = window.Head.getParams();
         for (const [key, value] of Object.entries(newParams)) {
