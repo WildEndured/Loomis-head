@@ -597,9 +597,14 @@
 
       function getView() { return currentView; }
 
-      function getBaseGeometry() { return baseGeometry; }
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.view-btn').forEach(btn => {
+          btn.addEventListener('click', () => setView(btn.dataset.view));
+        });
+        setView('front');
+      });
 
-      window.View = { setView, getView, getBaseGeometry };
+      window.View = { setView, getView };
     })();
   </script>
 
@@ -912,7 +917,6 @@
   <script>
     const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
     const inputRefs = {};
-
     function render() {
       if (window.Head && window.View) {
         if (window.View.getView() === 'front') {
@@ -950,7 +954,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls();
-      render(); // ← ВОТ ЭТО БЫЛО ПРОПУЩЕНО
+      render(); // ← ДОБАВЛЕНО: вызов render() для первичной отрисовки
 
       document.getElementById('resetBtn').addEventListener('click', () => {
         window.Head.resetParams();
@@ -989,13 +993,6 @@
         const link = document.createElement("a");
         link.href = url; link.download = "head_geometry.svg";
         document.body.appendChild(link); link.click(); document.body.removeChild(link);
-      });
-
-      // Кнопки вида
-      document.querySelectorAll('.view-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (window.View) window.View.setView(btn.dataset.view);
-        });
       });
     });
   </script>
