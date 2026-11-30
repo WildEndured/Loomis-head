@@ -74,9 +74,9 @@
       position: relative;
     }
 
-    /* Курсор при рисовании */
-    .canvas-container.drawing-mode {
-      cursor: crosshair;
+    .canvas-container.drawing-mode,
+    .canvas-container.drawing-mode svg {
+      cursor: crosshair !important;
     }
 
     svg {
@@ -89,7 +89,7 @@
     }
 
     .controls-panel {
-      width: 340px;
+      width: 360px;
       background: var(--panel-bg);
       border-left: 1px solid var(--border-color);
       padding: 1.5rem;
@@ -125,6 +125,12 @@
       margin-bottom: 0.75rem;
     }
 
+    .control-group.row {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     .control-group label {
       font-size: 0.8rem;
       font-weight: 500;
@@ -141,6 +147,13 @@
 
     input[type="range"] {
       width: 100%;
+      cursor: pointer;
+      accent-color: var(--accent-color);
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
       cursor: pointer;
       accent-color: var(--accent-color);
     }
@@ -189,6 +202,42 @@
       flex: 1;
     }
 
+    /* Стили для списка точек */
+    .points-list {
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0.5rem;
+      margin-bottom: 0.75rem;
+      background: #f9fafb;
+    }
+
+    .point-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      margin-bottom: 4px;
+      background: white;
+    }
+    .point-item:last-child { margin-bottom: 0; }
+    .point-item .del-btn {
+      padding: 2px 8px;
+      background: #dc2626;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 1rem;
+      line-height: 1;
+    }
+    .point-item .del-btn:hover { background: #b91c1c; }
+
     .legend {
       font-size: 0.8rem;
       color: #4b5563;
@@ -224,7 +273,7 @@
   <header>
     <h1>Генератор геометрии головы</h1>
     <div class="header-buttons">
-      <button class="btn btn-warning" id="toggleDrawBtn">✏️ Рисовать ломаную</button>
+      <button class="btn btn-warning" id="toggleDrawBtn">✏️ Рисовать</button>
       <button class="btn btn-secondary" id="exportGeoBtn">Geo в консоль</button>
       <button class="btn btn-success" id="downloadSvgBtn">Скачать SVG</button>
     </div>
@@ -233,7 +282,6 @@
   <div class="main-layout">
     <div class="canvas-container" id="canvasContainer">
       <svg id="mainSvg" width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
-        <!-- Подложка будет добавлена сюда -->
         <image id="bgImage" href="" x="0" y="0" width="800" height="800" preserveAspectRatio="xMidYMid meet" style="display: none;" />
         
         <g id="headsLayer">
@@ -272,16 +320,25 @@
 
       <!-- Секция: Ломаная кривая -->
       <div class="panel-section">
-        <div class="panel-title">
-          ✏️ Ломаная кривая
-          <span id="pointCount" style="font-size: 0.8rem; color: #6b7280; font-weight: normal;">(0 точек)</span>
+        <div class="panel-title">✏️ Ломаная / Кривая</div>
+        
+        <div class="control-group row">
+          <input type="checkbox" id="drawModeToggle">
+          <label for="drawModeToggle" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Режим рисования (клик по холсту)</label>
         </div>
+        
+        <div class="control-group row" style="margin-bottom: 1rem;">
+          <input type="checkbox" id="smoothToggle">
+          <label for="smoothToggle" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Сглаживать кривую (Безье)</label>
+        </div>
+
+        <div id="polylinePointsList" class="points-list">
+          <p style="color: #9ca3af; font-size: 0.8rem; text-align: center; margin: 1rem 0;">Точки не заданы. Включите режим рисования и кликайте по холсту.</p>
+        </div>
+        
         <div class="btn-row">
           <button class="btn btn-secondary" id="clearPolylineBtn">Очистить</button>
           <button class="btn btn-success" id="exportPolylineBtn">Экспорт JSON</button>
-        </div>
-        <div style="font-size: 0.75rem; color: #6b7280; margin-top: 0.5rem; line-height: 1.4;">
-          Нажмите «Рисовать ломаную» в шапке, затем кликайте по холсту для добавления точек.
         </div>
       </div>
 
@@ -299,7 +356,7 @@
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка</div>
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Прикрепление челюсти</div>
         <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Углы нижней челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>Оранжевые точки:</b> Ваша ломаная кривая</div>
+        <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>Оранжевые точки:</b> Ваша ломаная/кривая</div>
       </div>
     </div>
   </div>
@@ -468,17 +525,150 @@
     })();
   </script>
 
+  <!-- МОДУЛЬ РЕДАКТОРА ЛОМАНОЙ/КРИВОЙ -->
+  <script>
+    (function() {
+      'use strict';
+      const NS = 'http://www.w3.org/2000/svg';
+
+      const PolylineEditor = {
+        points: [],
+        isDrawing: false,
+        isSmooth: false,
+
+        addPoint(x, y) {
+          this.points.push({ x: Math.round(x), y: Math.round(y) });
+          this.render();
+        },
+
+        removePoint(index) {
+          this.points.splice(index, 1);
+          this.render();
+        },
+
+        clear() {
+          this.points = [];
+          this.render();
+        },
+
+        buildSmoothPath(points) {
+          if (points.length < 2) return '';
+          let d = `M ${points[0].x} ${points[0].y}`;
+          for (let i = 0; i < points.length - 1; i++) {
+            const p0 = points[i > 0 ? i - 1 : i];
+            const p1 = points[i];
+            const p2 = points[i + 1];
+            const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+            
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = p1.y + (p2.y - p0.y) / 6;
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = p2.y - (p3.y - p1.y) / 6;
+            
+            d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+          }
+          return d;
+        },
+
+        render() {
+          const layer = document.getElementById('polylineLayer');
+          if (!layer) return;
+          layer.innerHTML = '';
+          
+          if (this.points.length === 0) {
+            this.renderUIList();
+            return;
+          }
+
+          // Рисуем линию или кривую
+          if (this.isSmooth && this.points.length >= 2) {
+            const pathData = this.buildSmoothPath(this.points);
+            const path = document.createElementNS(NS, 'path');
+            path.setAttribute('d', pathData);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', '#f59e0b');
+            path.setAttribute('stroke-width', '3');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('stroke-linejoin', 'round');
+            layer.appendChild(path);
+          } else {
+            const pointsStr = this.points.map(p => `${p.x},${p.y}`).join(' ');
+            const poly = document.createElementNS(NS, 'polyline');
+            poly.setAttribute('points', pointsStr);
+            poly.setAttribute('fill', 'none');
+            poly.setAttribute('stroke', '#f59e0b');
+            poly.setAttribute('stroke-width', '3');
+            poly.setAttribute('stroke-linejoin', 'round');
+            layer.appendChild(poly);
+          }
+
+          // Рисуем точки и подписи
+          this.points.forEach((p, i) => {
+            const circle = document.createElementNS(NS, 'circle');
+            circle.setAttribute('cx', p.x);
+            circle.setAttribute('cy', p.y);
+            circle.setAttribute('r', '6');
+            circle.setAttribute('fill', '#f59e0b');
+            circle.setAttribute('stroke', '#ffffff');
+            circle.setAttribute('stroke-width', '2');
+            circle.style.pointerEvents = 'none'; // Чтобы клики проходили сквозь точки на SVG
+            layer.appendChild(circle);
+
+            const text = document.createElementNS(NS, 'text');
+            text.setAttribute('x', p.x + 10);
+            text.setAttribute('y', p.y - 10);
+            text.setAttribute('font-size', '14');
+            text.setAttribute('fill', '#dc2626');
+            text.setAttribute('font-family', 'monospace');
+            text.setAttribute('font-weight', 'bold');
+            text.style.pointerEvents = 'none';
+            text.textContent = `P${i}`;
+            layer.appendChild(text);
+          });
+
+          this.renderUIList();
+        },
+
+        renderUIList() {
+          const container = document.getElementById('polylinePointsList');
+          if (!container) return;
+          container.innerHTML = '';
+
+          if (this.points.length === 0) {
+            container.innerHTML = '<p style="color: #9ca3af; font-size: 0.8rem; text-align: center; margin: 1rem 0;">Точки не заданы. Включите режим рисования и кликайте по холсту.</p>';
+            return;
+          }
+
+          this.points.forEach((pt, i) => {
+            const div = document.createElement('div');
+            div.className = 'point-item';
+            
+            const info = document.createElement('div');
+            info.innerHTML = `<b style="color:#dc2626">P${i}</b> &nbsp; X: ${pt.x}, Y: ${pt.y}`;
+            
+            const delBtn = document.createElement('button');
+            delBtn.className = 'del-btn';
+            delBtn.textContent = '×';
+            delBtn.title = 'Удалить точку';
+            delBtn.onclick = () => {
+              this.removePoint(i);
+            };
+
+            div.appendChild(info);
+            div.appendChild(delBtn);
+            container.appendChild(div);
+          });
+        }
+      };
+
+      window.PolylineEditor = PolylineEditor;
+    })();
+  </script>
+
   <!-- СКРИПТ УПРАВЛЕНИЯ ИНТЕРФЕЙСОМ -->
   <script>
     const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
     const inputRefs = {};
-
-    // --- СОСТОЯНИЕ ПОДЛОЖКИ ---
-    const bgState = { src: null, opacity: 0.5, scale: 1.0, x: 0, y: 0 };
-    
-    // --- СОСТОЯНИЕ ЛОМАНОЙ ---
-    let polylinePoints = [];
-    let isDrawingMode = false;
 
     function render() {
       if (window.Head) window.Head.update(baseGeometry);
@@ -513,6 +703,7 @@
     }
 
     // --- ЛОГИКА ПОДЛОЖКИ ---
+    const bgState = { src: null, opacity: 0.5, scale: 1.0, x: 0, y: 0 };
     const bgImageEl = document.getElementById('bgImage');
     const bgFileInput = document.getElementById('bgFileInput');
     
@@ -523,7 +714,6 @@
       }
       bgImageEl.style.display = 'block';
       bgImageEl.setAttribute('opacity', bgState.opacity);
-      // Используем transform для масштабирования от центра (400, 400)
       bgImageEl.setAttribute('transform', `translate(${bgState.x}, ${bgState.y}) scale(${bgState.scale})`);
     }
 
@@ -541,7 +731,7 @@
 
     ['bgOpacity', 'bgScale', 'bgX', 'bgY'].forEach(id => {
       const el = document.getElementById(id);
-      const key = id.replace('bg', '').toLowerCase(); // opacity, scale, x, y
+      const key = id.replace('bg', '').toLowerCase();
       el.addEventListener('input', (e) => {
         const val = parseFloat(e.target.value);
         bgState[key] = val;
@@ -560,92 +750,72 @@
     // --- ЛОГИКА ЛОМАНОЙ КРИВОЙ ---
     const canvasContainer = document.getElementById('canvasContainer');
     const mainSvg = document.getElementById('mainSvg');
-    const polylineLayer = document.getElementById('polylineLayer');
     const toggleDrawBtn = document.getElementById('toggleDrawBtn');
-    const pointCountEl = document.getElementById('pointCount');
+    const drawModeToggle = document.getElementById('drawModeToggle');
+    const smoothToggle = document.getElementById('smoothToggle');
 
-    function updatePolylineUI() {
-      pointCountEl.textContent = `(${polylinePoints.length} точек)`;
-      polylineLayer.innerHTML = ''; // clear
-      
-      if (polylinePoints.length === 0) return;
-
-      // Рисуем линию
-      const pointsStr = polylinePoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      polylineLayer.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'polyline').assign({
-        // assign не работает в старых браузерах, сделаем через setAttribute
-      }));
-      
-      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      poly.setAttribute('points', pointsStr);
-      poly.setAttribute('fill', 'none');
-      poly.setAttribute('stroke', '#f59e0b');
-      poly.setAttribute('stroke-width', '3');
-      poly.setAttribute('stroke-linejoin', 'round');
-      polylineLayer.appendChild(poly);
-
-      // Рисуем точки
-      polylinePoints.forEach((p, idx) => {
-        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        circle.setAttribute('cx', p.x);
-        circle.setAttribute('cy', p.y);
-        circle.setAttribute('r', 5);
-        circle.setAttribute('fill', '#f59e0b');
-        circle.setAttribute('stroke', '#fff');
-        circle.setAttribute('stroke-width', '1.5');
-        
-        // Добавляем номер точки при наведении (title)
-        const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-        title.textContent = `Точка ${idx + 1}: [${p.x.toFixed(1)}, ${p.y.toFixed(1)}]`;
-        circle.appendChild(title);
-        
-        polylineLayer.appendChild(circle);
-      });
-    }
-
-    toggleDrawBtn.addEventListener('click', () => {
-      isDrawingMode = !isDrawingMode;
-      if (isDrawingMode) {
+    function setDrawingMode(active) {
+      PolylineEditor.isDrawing = active;
+      drawModeToggle.checked = active;
+      if (active) {
         toggleDrawBtn.classList.add('active');
-        toggleDrawBtn.textContent = '❌ Выйти из режима рисования';
+        toggleDrawBtn.textContent = '❌ Выйти из рисования';
         canvasContainer.classList.add('drawing-mode');
       } else {
         toggleDrawBtn.classList.remove('active');
-        toggleDrawBtn.textContent = '✏️ Рисовать ломаную';
+        toggleDrawBtn.textContent = '✏️ Рисовать';
         canvasContainer.classList.remove('drawing-mode');
       }
+    }
+
+    toggleDrawBtn.addEventListener('click', () => {
+      setDrawingMode(!PolylineEditor.isDrawing);
     });
 
+    drawModeToggle.addEventListener('change', (e) => {
+      setDrawingMode(e.target.checked);
+    });
+
+    smoothToggle.addEventListener('change', (e) => {
+      PolylineEditor.isSmooth = e.target.checked;
+      PolylineEditor.render();
+    });
+
+    // Обработчик клика по SVG с точным расчетом координат
     mainSvg.addEventListener('click', (e) => {
-      if (!isDrawingMode) return;
+      if (!PolylineEditor.isDrawing) return;
       
-      // Преобразование координат мыши в координаты SVG
-      const pt = mainSvg.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const svgP = pt.matrixTransform(mainSvg.getScreenCTM().inverse());
-      
-      polylinePoints.push({ x: svgP.x, y: svgP.y });
-      updatePolylineUI();
+      // Разрешаем добавление точки только при клике на фон или подложку
+      const target = e.target;
+      if (target === mainSvg || target.id === 'bgImage' || target.id === 'headsLayer' || target.id === 'headGridLayer') {
+        const pt = mainSvg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const ctm = mainSvg.getScreenCTM();
+        if (ctm) {
+          const svgP = pt.matrixTransform(ctm.inverse());
+          PolylineEditor.addPoint(svgP.x, svgP.y);
+        }
+      }
     });
 
     document.getElementById('clearPolylineBtn').addEventListener('click', () => {
-      polylinePoints = [];
-      updatePolylineUI();
+      if (confirm('Очистить все точки ломаной?')) {
+        PolylineEditor.clear();
+      }
     });
 
     document.getElementById('exportPolylineBtn').addEventListener('click', () => {
-      if (polylinePoints.length === 0) {
+      if (PolylineEditor.points.length === 0) {
         alert('Нет точек для экспорта!');
         return;
       }
-      const json = JSON.stringify(polylinePoints, null, 2);
-      console.log('--- ЭКСПОРТ ЛОМАНОЙ КРИВОЙ ---');
+      const json = JSON.stringify(PolylineEditor.points, null, 2);
+      console.log('--- ЭКСПОРТ ЛОМАНОЙ КРИВОЙ (координаты viewBox 800x800) ---');
       console.log(json);
       
-      // Копирование в буфер обмена
       navigator.clipboard.writeText(json).then(() => {
-        alert(`Экспортировано ${polylinePoints.length} точек!\nДанные выведены в консоль и скопированы в буфер обмена.`);
+        alert(`Экспортировано ${PolylineEditor.points.length} точек!\nДанные выведены в консоль (F12) и скопированы в буфер обмена.`);
       }).catch(() => {
         alert('Данные выведены в консоль (F12). Не удалось скопировать в буфер обмена.');
       });
@@ -676,7 +846,6 @@
       });
 
       document.getElementById('downloadSvgBtn').addEventListener('click', () => {
-        // Клонируем SVG, чтобы удалить из него элементы управления (например, режим рисования можно оставить, но это на усмотрение)
         const svg = document.getElementById('mainSvg');
         const serializer = new XMLSerializer();
         let source = serializer.serializeToString(svg);
@@ -687,7 +856,7 @@
         const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
         const link = document.createElement("a");
         link.href = url;
-        link.download = "head_geometry_with_polyline.svg";
+        link.download = "head_geometry.svg";
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
