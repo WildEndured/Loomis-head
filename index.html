@@ -6,65 +6,19 @@
   <title>Генератор геометрии головы</title>
   <style>
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
-    header {
-      background: white;
-      border-bottom: 1px solid #e5e7eb;
-      padding: 1rem 2rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+    body { margin: 0; font-family: system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; background: #f4f6f8; }
+    header { background: white; border-bottom: 1px solid #e5e7eb; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
     header h1 { margin: 0; font-size: 1.25rem; }
     .main-layout { display: flex; flex: 1; overflow: hidden; }
-    .canvas-container {
-      flex: 1;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 2rem;
-      background: #eef1f5;
-    }
-    svg {
-      background: white;
-      border-radius: 8px;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-      max-width: 100%;
-      max-height: 100%;
-    }
+    .canvas-container { flex: 1; display: flex; justify-content: center; align-items: center; padding: 2rem; background: #eef1f5; overflow: auto; }
+    svg { background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 100%; max-height: 100%; }
     svg.drawing-mode { cursor: crosshair; }
-    .controls-panel {
-      width: 340px;
-      background: white;
-      border-left: 1px solid #e5e7eb;
-      padding: 1.5rem;
-      overflow-y: auto;
-    }
-    .control-group { margin-bottom: 1rem; }
-    .control-group label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.875rem;
-      font-weight: 500;
-      margin-bottom: 0.25rem;
-    }
+    .controls-panel { width: 340px; background: white; border-left: 1px solid #e5e7eb; padding: 1.5rem; overflow-y: auto; }
+    .control-group { margin-bottom: 0.75rem; }
+    .control-group label { display: flex; justify-content: space-between; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
     .value-display { color: #2563eb; font-family: monospace; }
-    input[type="range"] { width: 100%; }
-    .btn {
-      padding: 0.6rem 1rem;
-      background: #2563eb;
-      color: white;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 500;
-    }
+    input[type="range"] { width: 100%; accent-color: #2563eb; }
+    .btn { padding: 0.6rem 1rem; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 0.9rem; }
     .btn:hover { background: #1d4ed8; }
     .btn-secondary { background: #6b7280; }
     .btn-secondary:hover { background: #4b5563; }
@@ -74,26 +28,13 @@
     .btn-danger:hover { background: #b91c1c; }
     .btn-warning { background: #f59e0b; color: #1f2937; }
     .btn-warning:hover { background: #d97706; }
-    .btn.active { background: #1d4ed8; }
-    .btn-row { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .btn.active { background: #1d4ed8; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+    .btn-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
     .btn-row .btn { flex: 1; }
-    .section-title {
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      color: #6b7280;
-      margin: 1rem 0 0.5rem;
-      font-weight: 600;
-    }
+    .section-title { font-size: 0.8rem; text-transform: uppercase; color: #6b7280; margin: 1rem 0 0.5rem; font-weight: 600; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.25rem; }
+    .hint { font-size: 0.75rem; color: #9ca3af; margin: 0 0 0.5rem; }
     #pointsList { max-height: 200px; overflow-y: auto; }
-    .point-item {
-      padding: 6px;
-      border: 1px solid #eee;
-      border-radius: 4px;
-      font-size: 12px;
-      margin-bottom: 4px;
-      display: flex;
-      justify-content: space-between;
-    }
+    .point-item { padding: 6px; border: 1px solid #eee; border-radius: 4px; font-size: 12px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
   </style>
 </head>
 <body>
@@ -108,7 +49,7 @@
 
   <div class="main-layout">
     <div class="canvas-container">
-      <svg id="mainSvg" width="800" height="800" viewBox="0 0 800 800">
+      <svg id="mainSvg" width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
         <g id="gridLayer"></g>
         <g id="headLayer"></g>
         <g id="polylineLayer"></g>
@@ -116,9 +57,9 @@
     </div>
 
     <div class="controls-panel">
-      <h3>Параметры</h3>
+      <h3 style="margin:0 0 0.5rem">Параметры</h3>
       <div id="controlsList"></div>
-      <button class="btn btn-secondary" id="resetBtn" style="width:100%">Сбросить</button>
+      <button class="btn btn-secondary" id="resetBtn" style="width:100%;margin-top:0.5rem">Сбросить</button>
 
       <div class="section-title">Режим</div>
       <div class="btn-row">
@@ -128,12 +69,12 @@
       </div>
 
       <div class="section-title">Ломаная (профиль)</div>
-      <p style="font-size:0.75rem;color:#6b7280">Клик = точка, двойной клик = завершить</p>
+      <p class="hint">Клик по холсту = точка. Двойной клик = завершить.</p>
       <div class="btn-row">
         <button class="btn btn-danger" id="btnClear">Очистить</button>
         <button class="btn btn-secondary" id="btnUndo">Отменить</button>
       </div>
-      <button class="btn btn-success" id="btnExport" style="width:100%;margin-bottom:1rem">Экспорт точек</button>
+      <button class="btn btn-success" id="btnExport" style="width:100%;margin-bottom:0.5rem">Экспорт точек</button>
       <div id="pointsList"></div>
     </div>
   </div>
@@ -142,53 +83,69 @@
     const NS = 'http://www.w3.org/2000/svg';
     const VB = 800;
 
-    // Параметры
+    // === ИСХОДНЫЕ ПАРАМЕТРЫ (как в первом варианте) ===
     const params = {
-      topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-      chinHeightShift: 0, chinWidth: 0.10,
-      jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30
+      topShift: 0,
+      bottomShift: 0,
+      widthMul: 1.0,
+      radiusMul: 1.0,
+      chinHeightShift: 0,
+      chinWidth: 0.10,
+      jawAttach: 0.20,
+      jawLength: 0.35,
+      jawAngleWidth: -0.30
     };
 
-    let currentMode = 'front';
+    const L0_BASE = 0, L3_BASE = 3/5, L4_BASE = 4/5, L5_BASE = 5/5;
+    const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
+
+    let currentMode = 'front'; // 'front' | 'left' | 'right'
     let drawingMode = false;
-    const polylinePoints = [];
+    const polylinePoints = []; // {x, y} нормализованные 0..1
 
     function svgEl(name, attrs) {
       const el = document.createElementNS(NS, name);
       for (let k in attrs) el.setAttribute(k, attrs[k]);
       return el;
     }
-
     function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    // === ИСХОДНЫЙ РАСЧЁТ ГОЛОВЫ (без изменений) ===
+    function computeHead(geo) {
+      const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
-    function computeHead() {
-      const headH = 500, topY = 150, cx = 400;
-      const bottomY = topY + headH;
-
-      let l0 = topY + params.topShift * headH;
-      let l3 = topY + 0.6 * headH + params.bottomShift * headH;
-      if (l3 - l0 < 0.5 * headH) {
+      let l0 = topY + L0_BASE * headH + params.topShift * headH;
+      let l3 = topY + L3_BASE * headH + params.bottomShift * headH;
+      if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
         const mid = (l0 + l3) / 2;
-        l0 = mid - 0.25 * headH;
-        l3 = mid + 0.25 * headH;
+        l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
+        l3 = mid + (MIN_GAP_L0_L3 * headH) / 2;
       }
 
       const cy = (l0 + l3) / 2;
       const ry = ((l3 - l0) / 2) * params.radiusMul;
       const rx = ry * params.widthMul;
 
-      let l4 = topY + 0.8 * headH + params.chinHeightShift * headH;
-      l4 = clamp(l4, l3 + 0.05 * headH, bottomY - 0.05 * headH);
+      let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
+      const l4Min = l3 + MIN_GAP_L3_L4 * headH, l4Max = bottomY - MIN_GAP_L4_L5 * headH;
+      if (l4 < l4Min) l4 = l4Min;
+      if (l4 > l4Max) l4 = l4Max;
+      if (l4Min > l4Max) l4 = Math.max(l4Min, (l3 + bottomY) / 2);
 
       let chinHalf = (params.chinWidth * headH) / 2;
-      chinHalf = Math.min(chinHalf, Math.max(rx * 1.1, headH * 0.05));
+      const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
+      if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
+
+      const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
 
       const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
       const baseTheta = Math.asin(attachRatio);
       const angleDX = params.jawAngleWidth * rx;
-      const jawDY = Math.min(params.jawLength, Math.max(0, (l4 - cy) / headH - 0.05)) * headH;
+
+      const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
+      const jawLen = Math.min(params.jawLength, maxJawLen);
+      const jawDY = jawLen * headH;
 
       function getJawSide(sign) {
         const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
@@ -199,37 +156,37 @@
         return {
           attach: { x: attachX, y: attachY },
           angle: { x: angleX, y: angleY },
-          chin: { x: sign === 1 ? cx + chinHalf : cx - chinHalf, y: l4 }
+          chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 }
         };
       }
 
-      return {
-        cx, cy, rx, ry, l0, l3, l4, headH,
-        jaw: { right: getJawSide(1), left: getJawSide(-1) }
-      };
+      const right = getJawSide(1), left = getJawSide(-1);
+      return { headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry, chinY: l4, chinHalf, chinLeftX, chinRightX, jaw: { right, left } };
     }
 
+    // === ИСХОДНАЯ ОТРИСОВКА СЕТКИ ===
     function drawGrid(h) {
       const g = document.getElementById('gridLayer');
       clear(g);
-      const x1 = h.cx - h.headH * 0.75, x2 = h.cx + h.headH * 0.75;
+      const lineX1 = h.cx - h.headH * 0.75, lineX2 = h.cx + h.headH * 0.75;
       const lines = [
         { y: h.l0, label: 'L0' },
         { y: h.l0 + (h.l3 - h.l0) / 3, label: 'L1' },
-        { y: h.l0 + 2 * (h.l3 - h.l0) / 3, label: 'L2' },
+        { y: h.l0 + (2 * (h.l3 - h.l0)) / 3, label: 'L2' },
         { y: h.l3, label: 'L3' },
         { y: h.l4, label: 'L4' },
-        { y: h.l0 + h.headH, label: 'L5' }
+        { y: h.topY + L5_BASE * h.headH, label: 'L5' }
       ];
-      lines.forEach(({ y, label }) => {
-        g.appendChild(svgEl('line', { x1, x2, y1: y, y2: y, stroke: '#9aa0a6', 'stroke-width': 2, 'stroke-dasharray': '8 8' }));
-        const t = svgEl('text', { x: x1 - 12, y: y + 8, 'text-anchor': 'end', 'font-size': 24, fill: '#6b7280' });
+      for (const { y, label } of lines) {
+        g.appendChild(svgEl('line', { x1: lineX1, x2: lineX2, y1: y, y2: y, stroke: '#9aa0a6', 'stroke-width': 2, 'stroke-dasharray': '8 8' }));
+        const t = svgEl('text', { x: lineX1 - 12, y: y + 8, 'text-anchor': 'end', 'font-size': 24, 'font-family': 'system-ui, sans-serif', fill: '#6b7280' });
         t.textContent = label;
         g.appendChild(t);
-      });
-      g.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.l0, y2: h.l0 + h.headH, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
+      }
+      g.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
     }
 
+    // === ИСХОДНАЯ ОТРИСОВКА ГОЛОВЫ ===
     function drawHead(h) {
       const g = document.getElementById('headLayer');
       clear(g);
@@ -238,76 +195,78 @@
       g.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
       // Челюсть — только в анфасе
-      if (currentMode === 'front') {
-        const r = h.jaw;
-        const mR = h.headH * 0.012;
+      if (currentMode !== 'front') return;
 
-        function drawSide(side) {
-          const pts = side === 'right'
-            ? `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`
-            : `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`;
-          g.appendChild(svgEl('polyline', { points: pts, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-        }
+      const r = h.jaw;
 
-        drawSide('left');
-        drawSide('right');
+      g.appendChild(svgEl('polyline', {
+        points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`,
+        fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
+      }));
+      g.appendChild(svgEl('polyline', {
+        points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`,
+        fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
+      }));
 
-        g.appendChild(svgEl('line', {
-          x1: r.chinLeft.x, y1: h.l4,
-          x2: r.chinRight.x, y2: h.l4,
-          stroke: '#1f2937', 'stroke-width': 3
-        }));
+      g.appendChild(svgEl('line', {
+        x1: r.chinLeft.x, y1: h.chinY,
+        x2: r.chinRight.x, y2: h.chinY,
+        fill: 'none', stroke: '#1f2937', 'stroke-width': 3
+      }));
 
-        [r.attachRight, r.attachLeft].forEach(p => {
-          g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: '#2563eb' }));
-          g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }));
-        });
-
-        [r.angleRight, r.angleLeft].forEach(p => {
-          g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: '#dc2626' }));
-          g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }));
-        });
+      const mR = h.headH * 0.012;
+      const points = [
+        { p: r.attachRight, color: '#2563eb' },
+        { p: r.attachLeft, color: '#2563eb' },
+        { p: r.angleRight, color: '#dc2626' },
+        { p: r.angleLeft, color: '#dc2626' }
+      ];
+      for (const pt of points) {
+        g.appendChild(svgEl('circle', { cx: pt.p.x, cy: pt.p.y, r: mR, fill: pt.color, opacity: 0.9 }));
+        g.appendChild(svgEl('circle', { cx: pt.p.x, cy: pt.p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
       }
     }
 
+    // === ЛОМАНАЯ ===
     function drawPolyline() {
       const g = document.getElementById('polylineLayer');
       clear(g);
       if (polylinePoints.length > 1) {
         const pts = polylinePoints.map(p => `${p.x * VB},${p.y * VB}`).join(' ');
-        g.appendChild(svgEl('polyline', { points: pts, fill: 'none', stroke: '#dc2626', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+        g.appendChild(svgEl('polyline', { points: pts, fill: 'none', stroke: '#dc2626', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
       }
       polylinePoints.forEach(p => {
         g.appendChild(svgEl('circle', { cx: p.x * VB, cy: p.y * VB, r: 6, fill: '#dc2626' }));
+        g.appendChild(svgEl('circle', { cx: p.x * VB, cy: p.y * VB, r: 6, fill: 'none', stroke: 'white', 'stroke-width': 1.5 }));
       });
       renderPointsList();
-    }
-
-    function renderAll() {
-      const h = computeHead();
-      drawGrid(h);
-      drawHead(h);
-      drawPolyline();
     }
 
     function renderPointsList() {
       const c = document.getElementById('pointsList');
       c.innerHTML = '';
       if (polylinePoints.length === 0) {
-        c.innerHTML = '<p style="color:#999;font-size:12px">Нет точек</p>';
+        c.innerHTML = '<p style="color:#999;font-size:12px;margin:0">Нет точек</p>';
         return;
       }
       polylinePoints.forEach((p, i) => {
         const d = document.createElement('div');
         d.className = 'point-item';
-        d.innerHTML = `<span><b>P${i}</b> X:${p.x.toFixed(3)} Y:${p.y.toFixed(3)}</span>`;
+        d.innerHTML = `<span><b style="color:#dc2626">P${i}</b> X:${p.x.toFixed(4)} Y:${p.y.toFixed(4)}</span>`;
         const btn = document.createElement('button');
         btn.textContent = '×';
-        btn.style.cssText = 'background:#dc2626;color:white;border:none;border-radius:4px;cursor:pointer';
+        btn.style.cssText = 'padding:2px 6px;background:#dc2626;color:white;border:none;border-radius:4px;cursor:pointer';
         btn.onclick = () => { polylinePoints.splice(i, 1); drawPolyline(); };
         d.appendChild(btn);
         c.appendChild(d);
       });
+    }
+
+    function renderAll() {
+      const h = computeHead({ centerX: 400, topY: 150, headHeight: 500 });
+      drawGrid(h);
+      drawHead(h);
+      drawPolyline();
     }
 
     function setMode(mode) {
@@ -315,19 +274,19 @@
       drawingMode = (mode !== 'front');
       document.getElementById('mainSvg').classList.toggle('drawing-mode', drawingMode);
 
-      document.querySelectorAll('.btn-row .btn').forEach(b => b.classList.remove('active'));
-      if (mode === 'front') document.getElementById('btnFront').classList.add('active');
-      else if (mode === 'left') document.getElementById('btnLeft').classList.add('active');
-      else document.getElementById('btnRight').classList.add('active');
+      document.getElementById('btnFront').classList.toggle('active', mode === 'front');
+      document.getElementById('btnLeft').classList.toggle('active', mode === 'left');
+      document.getElementById('btnRight').classList.toggle('active', mode === 'right');
 
       renderAll();
     }
 
-    // Обработчики кликов по SVG
+    // Клик по SVG
     document.getElementById('mainSvg').addEventListener('click', (e) => {
       if (!drawingMode) return;
       const svg = document.getElementById('mainSvg');
       const ctm = svg.getScreenCTM();
+      if (!ctm) return;
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
       const x = p.x / VB, y = p.y / VB;
       if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
@@ -353,13 +312,14 @@
     document.getElementById('btnUndo').onclick = () => { polylinePoints.pop(); drawPolyline(); };
     document.getElementById('btnExport').onclick = () => {
       const data = JSON.stringify(polylinePoints, null, 2);
-      console.log('Точки:', data);
+      console.log('Точки ломаной:', data);
       alert('Точки в консоли (F12)\n\n' + data);
     };
 
     // Ползунки
     function createControls() {
       const c = document.getElementById('controlsList');
+      c.innerHTML = '';
       for (let key in params) {
         const g = document.createElement('div');
         g.className = 'control-group';
@@ -384,17 +344,15 @@
     }
 
     document.getElementById('resetBtn').onclick = () => {
-      Object.assign(params, {
-        topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-        chinHeightShift: 0, chinWidth: 0.10,
-        jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30
-      });
+      params.topShift = 0; params.bottomShift = 0; params.widthMul = 1.0; params.radiusMul = 1.0;
+      params.chinHeightShift = 0; params.chinWidth = 0.10;
+      params.jawAttach = 0.20; params.jawLength = 0.35; params.jawAngleWidth = -0.30;
       createControls();
       renderAll();
     };
 
     document.getElementById('exportBtn').onclick = () => {
-      console.log('Geometry:', computeHead());
+      console.log('Geometry:', computeHead({ centerX: 400, topY: 150, headHeight: 500 }));
       alert('В консоли (F12)');
     };
 
@@ -403,12 +361,9 @@
       const src = new XMLSerializer().serializeToString(svg);
       const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = 'head.svg';
-      a.click();
+      a.href = url; a.download = 'head.svg'; a.click();
     };
 
-    // Запуск
     createControls();
     setMode('front');
   </script>
