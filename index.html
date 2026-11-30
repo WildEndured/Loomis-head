@@ -202,30 +202,32 @@
       flex: 1;
     }
 
-    .view-buttons {
+    .view-slider-container {
       display: flex;
+      flex-direction: column;
       gap: 0.5rem;
-      margin-bottom: 1rem;
+      margin-bottom: 0.5rem;
     }
-    .view-btn {
-      flex: 1;
-      padding: 0.5rem;
-      background-color: #f3f4f6;
-      color: #374151;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 0.85rem;
+    
+    .view-slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #4b5563;
       font-weight: 500;
+    }
+
+    .view-slider-labels span {
       cursor: pointer;
-      transition: all 0.2s;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background 0.2s, color 0.2s;
     }
-    .view-btn:hover {
-      background-color: #e5e7eb;
-    }
-    .view-btn.active {
-      background-color: var(--accent-color);
-      color: white;
-      border-color: var(--accent-color);
+    
+    .view-slider-labels span.active {
+      color: var(--accent-color);
+      background-color: #eff6ff;
+      font-weight: 600;
     }
 
     .points-list {
@@ -344,10 +346,13 @@
 
       <div class="panel-section">
         <div class="panel-title">🔄 Ракурс</div>
-        <div class="view-buttons">
-          <button class="view-btn active" data-view="front">Анфас</button>
-          <button class="view-btn" data-view="left">Левый профиль</button>
-          <button class="view-btn" data-view="right">Правый профиль</button>
+        <div class="view-slider-container">
+          <div class="view-slider-labels">
+            <span id="lbl-view-left" onclick="setViewFromLabel(0)">Левый профиль</span>
+            <span id="lbl-view-front" class="active" onclick="setViewFromLabel(1)">Анфас</span>
+            <span id="lbl-view-right" onclick="setViewFromLabel(2)">Правый профиль</span>
+          </div>
+          <input type="range" id="viewSlider" min="0" max="2" step="1" value="1">
         </div>
       </div>
 
@@ -530,12 +535,11 @@
       // Вычисление точек профиля (с зеркалированием для правого вида)
       function getProfilePoints(h) {
         const isRight = currentView === 'right';
-        const centerX = 400; // Базовая координата центра из baseGeometry
+        const centerX = 400; 
 
         return PROFILE_JAW_LEFT.map(p => {
           let targetX = p.x;
           
-          // Зеркалим X для правого профиля
           if (isRight) {
             targetX = centerX + (centerX - p.x);
           }
@@ -585,7 +589,6 @@
             grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
           }
         } else {
-          // Точки профиля для наглядности
           const profilePts = getProfilePoints(h);
           profilePts.forEach(pt => {
             grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
@@ -599,7 +602,6 @@
       function drawHead(h) {
         const { headGroup } = els; clear(headGroup);
 
-        // Эллипс (череп)
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
         if (currentView === 'front') {
@@ -609,7 +611,6 @@
           headGroup.appendChild(svgEl('polyline', { points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
         } 
         else {
-          // Ломаная линия челюсти для левого или правого профиля
           const profilePts = getProfilePoints(h);
           if (profilePts.length > 0) {
             const pointsStr = profilePts.map(p => `${p.x},${p.y}`).join(' ');
@@ -870,26 +871,82 @@
       updateBgTransform();
     });
 
-    const viewButtons = document.querySelectorAll('.view-btn');
-    viewButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        viewButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        
-        const viewName = btn.getAttribute('data-view');
-        window.Head.applyPreset(viewName);
-        
-        const newParams = window.Head.getParams();
-        for (const [key, value] of Object.entries(newParams)) {
-          if (inputRefs[key]) {
-            inputRefs[key].value = value;
-            document.getElementById(`val-${key}`).textContent = value.toFixed(2);
-          }
+    // --- ЛОГИКА ПЕРЕКЛЮЧЕНИЯ РАКУРСА ЧЕРЕЗ ПОЛЗУНОК ---
+    const viewSlider = document.getElementById('viewSlider');
+    const lblLeft = document.getElementById('lbl-view-left');
+    const lblFront = document.getElementById('lbl-view-front');
+    const lblRight = document.getElementById('lbl-view-right');
+
+    function updateViewUI(val) {
+      // Обновление текста
+      lblLeft.classList.remove('active');
+      lblFront.classList.remove('active');
+      lblRight.classList.remove('active');
+
+      if (val === 0) lblLeft.classList.add('active');
+      else if (val === 1) lblFront.classList.add('active');
+      else if (val === 2) lblRight.classList.add('active');
+
+      // Обновление геометрии
+      const viewName = val === 0 ? 'left' : val === 2 ? 'right' : 'front';
+      window.Head.applyPreset(viewName);
+      
+      const newParams = window.Head.getParams();
+      for (const [key, value] of Object.entries(newParams)) {
+        if (inputRefs[key]) {
+          inputRefs[key].value = value;
+          document.getElementById(`val-${key}`).textContent = value.toFixed(2);
         }
-        render();
-      });
+      }
+      render();
+    }
+
+    viewSlider.addEventListener('input', (e) => {
+      updateViewUI(parseInt(e.target.value, 10));
     });
 
+    // Функция для клика по текстовым меткам (опционально)
+    window.setViewFromLabel = function(val) {
+      viewSlider.value = val;
+      updateViewUI(val);
+    };
+
+    // Инициализация при загрузке
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
+      createControls();
+      updateViewUI(1); // По умолчанию Анфас (1)
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        viewSlider.value = 1;
+        updateViewUI(1);
+      });
+
+      document.getElementById('exportGeoBtn').addEventListener('click', () => {
+        const geo = window.Head.lastGeometry;
+        console.log('Экспорт lastGeometry:', JSON.parse(JSON.stringify(geo)));
+        alert('Данные геометрии выведены в консоль разработчика (F12)');
+      });
+
+      document.getElementById('downloadSvgBtn').addEventListener('click', () => {
+        const svg = document.getElementById('mainSvg');
+        const serializer = new XMLSerializer();
+        let source = serializer.serializeToString(svg);
+        if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+          source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+        }
+        source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
+        const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "head_geometry.svg";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
+    });
+    
+    // --- РЕЖИМ РИСОВАНИЯ ---
     const canvasContainer = document.getElementById('canvasContainer');
     const mainSvg = document.getElementById('mainSvg');
     const toggleDrawBtn = document.getElementById('toggleDrawBtn');
@@ -958,50 +1015,6 @@
         alert(`Экспортировано ${PolylineEditor.points.length} точек!\nДанные выведены в консоль (F12) и скопированы в буфер обмена.`);
       }).catch(() => {
         alert('Данные выведены в консоль (F12). Не удалось скопировать в буфер обмена.');
-      });
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
-      createControls();
-      render();
-
-      document.getElementById('resetBtn').addEventListener('click', () => {
-        viewButtons.forEach(b => b.classList.remove('active'));
-        document.querySelector('[data-view="front"]').classList.add('active');
-        
-        window.Head.resetParams();
-        const newParams = window.Head.getParams();
-        for (const [key, value] of Object.entries(newParams)) {
-          if (inputRefs[key]) {
-            inputRefs[key].value = value;
-            document.getElementById(`val-${key}`).textContent = value.toFixed(2);
-          }
-        }
-        render();
-      });
-
-      document.getElementById('exportGeoBtn').addEventListener('click', () => {
-        const geo = window.Head.lastGeometry;
-        console.log('Экспорт lastGeometry:', JSON.parse(JSON.stringify(geo)));
-        alert('Данные геометрии выведены в консоль разработчика (F12)');
-      });
-
-      document.getElementById('downloadSvgBtn').addEventListener('click', () => {
-        const svg = document.getElementById('mainSvg');
-        const serializer = new XMLSerializer();
-        let source = serializer.serializeToString(svg);
-        if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
-          source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
-        }
-        source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
-        const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "head_geometry.svg";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
       });
     });
   </script>
