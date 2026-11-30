@@ -212,16 +212,18 @@
     .view-slider-labels {
       display: flex;
       justify-content: space-between;
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       color: #4b5563;
       font-weight: 500;
+      text-align: center;
     }
 
     .view-slider-labels span {
       cursor: pointer;
-      padding: 2px 6px;
+      padding: 2px 4px;
       border-radius: 4px;
       transition: background 0.2s, color 0.2s;
+      flex: 1;
     }
     
     .view-slider-labels span.active {
@@ -348,11 +350,13 @@
         <div class="panel-title">🔄 Ракурс</div>
         <div class="view-slider-container">
           <div class="view-slider-labels">
-            <span id="lbl-view-left" onclick="setViewFromLabel(0)">Левый профиль</span>
-            <span id="lbl-view-front" class="active" onclick="setViewFromLabel(1)">Анфас</span>
-            <span id="lbl-view-right" onclick="setViewFromLabel(2)">Правый профиль</span>
+            <span id="lbl-view-0" onclick="setViewFromLabel(0)">Левый<br>профиль</span>
+            <span id="lbl-view-1" onclick="setViewFromLabel(1)">3/4<br>левый</span>
+            <span id="lbl-view-2" class="active" onclick="setViewFromLabel(2)">Анфас</span>
+            <span id="lbl-view-3" onclick="setViewFromLabel(3)">3/4<br>правый</span>
+            <span id="lbl-view-4" onclick="setViewFromLabel(4)">Правый<br>профиль</span>
           </div>
-          <input type="range" id="viewSlider" min="0" max="2" step="1" value="1">
+          <input type="range" id="viewSlider" min="0" max="4" step="1" value="2">
         </div>
       </div>
 
@@ -391,7 +395,7 @@
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка</div>
         <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Прикрепление челюсти</div>
         <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Углы нижней челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>Оранжевые точки:</b> Ваша ломаная/кривая</div>
+        <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>Оранжевые точки:</b> Ломаная/кривая</div>
       </div>
     </div>
   </div>
@@ -411,7 +415,7 @@
         jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
       };
       
-      // Базовые точки левого профиля (координаты из вашего скриншота)
+      // Базовые точки левого профиля
       const PROFILE_JAW_LEFT = [
         { id: 'P0', x: 264, y: 368 }, 
         { id: 'P1', x: 268, y: 407 },
@@ -436,6 +440,16 @@
           topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
           chinHeightShift: 0, chinWidth: 0.10,
           jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
+        },
+        threeQuarterLeft: {
+          topShift: 0, bottomShift: 0, widthMul: 0.75, radiusMul: 1.0,
+          chinHeightShift: 0, chinWidth: 0.08,
+          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.25,
+        },
+        threeQuarterRight: {
+          topShift: 0, bottomShift: 0, widthMul: 0.75, radiusMul: 1.0,
+          chinHeightShift: 0, chinWidth: 0.08,
+          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.25,
         }
       };
 
@@ -532,7 +546,31 @@
         };
       }
 
-      // Вычисление точек профиля (с зеркалированием для правого вида)
+      // Вычисление точек профиля для 3/4 с интерполяцией
+      function get3QuarterProfilePoints(h, isRight) {
+        // 1. Берем чистые точки профиля
+        const baseLeftPoints = PROFILE_JAW_LEFT.map(p => {
+          let targetX = isRight ? 400 + (400 - p.x) : p.x;
+          if (p.id === 'P0' || p.id === 'P5') {
+            const dx = targetX - h.cx;
+            const dy = p.y - h.cy;
+            const angle = Math.atan2(dy / h.ry, dx / h.rx);
+            return { id: p.id, x: h.cx + h.rx * Math.cos(angle), y: h.cy + h.ry * Math.sin(angle), isEdge: true };
+          }
+          return { id: p.id, x: targetX, y: p.y, isEdge: false };
+        });
+
+        // 2. Создаем точку подбородка для 3/4 (смещенную)
+        const chinPt = {
+          id: 'chin',
+          x: isRight ? h.cx + h.rx * 0.2 : h.cx - h.rx * 0.2,
+          y: h.chinY,
+          isEdge: false
+        };
+
+        return { baseLeftPoints, chinPt };
+      }
+
       function getProfilePoints(h) {
         const isRight = currentView === 'right';
         const centerX = 400; 
@@ -544,7 +582,6 @@
             targetX = centerX + (centerX - p.x);
           }
 
-          // Привязка P0 и P5 к эллипсу
           if (p.id === 'P0' || p.id === 'P5') {
             const dx = targetX - h.cx;
             const dy = p.y - h.cy;
@@ -588,7 +625,7 @@
             grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: color, opacity: 0.85 }));
             grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
           }
-        } else {
+        } else if (currentView === 'left' || currentView === 'right') {
           const profilePts = getProfilePoints(h);
           profilePts.forEach(pt => {
             grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
@@ -610,7 +647,7 @@
           headGroup.appendChild(svgEl('polyline', { points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
           headGroup.appendChild(svgEl('polyline', { points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
         } 
-        else {
+        else if (currentView === 'left' || currentView === 'right') {
           const profilePts = getProfilePoints(h);
           if (profilePts.length > 0) {
             const pointsStr = profilePts.map(p => `${p.x},${p.y}`).join(' ');
@@ -622,6 +659,46 @@
               'stroke-linejoin': 'round'
             }));
           }
+        }
+        else if (currentView === 'threeQuarterLeft' || currentView === 'threeQuarterRight') {
+          const isRight = currentView === 'threeQuarterRight';
+          const { baseLeftPoints, chinPt } = get3QuarterProfilePoints(h, isRight);
+
+          // Рисуем видимую часть профиля (ломаная)
+          let profileStr = baseLeftPoints.map(p => `${p.x},${p.y}`).join(' ');
+          headGroup.appendChild(svgEl('polyline', {
+            points: profileStr,
+            fill: 'none',
+            stroke: '#1f2937',
+            'stroke-width': 3,
+            'stroke-linejoin': 'round'
+          }));
+
+          // Рисуем дальнюю (скрытую) часть челюсти, соединяя P5 с подбородком и центром
+          const p5 = baseLeftPoints.find(p => p.id === 'P5');
+          const nearChinX = isRight ? h.chinLeftX : h.chinRightX;
+          
+          // Дуга от P5 к подбородку (задняя часть челюсти)
+          headGroup.appendChild(svgEl('line', {
+            x1: p5.x, y1: p5.y,
+            x2: nearChinX, y2: h.chinY,
+            fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
+          }));
+
+          // Линия подбородка (передняя часть)
+          const p0 = baseLeftPoints.find(p => p.id === 'P0');
+          headGroup.appendChild(svgEl('line', {
+            x1: p0.x, y1: p0.y,
+            x2: h.chinY ? (isRight ? h.chinLeftX : h.chinRightX) : 0, y2: h.chinY,
+            fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round'
+          }));
+          
+          // Внутренняя линия (ось симметрии лица в 3/4)
+          headGroup.appendChild(svgEl('line', {
+            x1: h.cx, y1: h.cy,
+            x2: chinPt.x, y2: chinPt.y,
+            fill: 'none', stroke: '#9ca3af', 'stroke-width': 2, 'stroke-dasharray': '4 4'
+          }));
         }
       }
 
@@ -871,24 +948,23 @@
       updateBgTransform();
     });
 
-    // --- ЛОГИКА ПЕРЕКЛЮЧЕНИЯ РАКУРСА ЧЕРЕЗ ПОЛЗУНОК ---
+    // --- ЛОГИКА ПЕРЕКЛЮЧЕНИЯ РАКУРСА ---
     const viewSlider = document.getElementById('viewSlider');
-    const lblLeft = document.getElementById('lbl-view-left');
-    const lblFront = document.getElementById('lbl-view-front');
-    const lblRight = document.getElementById('lbl-view-right');
+    const labels = [
+      document.getElementById('lbl-view-0'),
+      document.getElementById('lbl-view-1'),
+      document.getElementById('lbl-view-2'),
+      document.getElementById('lbl-view-3'),
+      document.getElementById('lbl-view-4')
+    ];
 
     function updateViewUI(val) {
-      // Обновление текста
-      lblLeft.classList.remove('active');
-      lblFront.classList.remove('active');
-      lblRight.classList.remove('active');
+      labels.forEach((lbl, i) => {
+        lbl.classList.toggle('active', i === val);
+      });
 
-      if (val === 0) lblLeft.classList.add('active');
-      else if (val === 1) lblFront.classList.add('active');
-      else if (val === 2) lblRight.classList.add('active');
-
-      // Обновление геометрии
-      const viewName = val === 0 ? 'left' : val === 2 ? 'right' : 'front';
+      const presetMap = ['left', 'threeQuarterLeft', 'front', 'threeQuarterRight', 'right'];
+      const viewName = presetMap[val];
       window.Head.applyPreset(viewName);
       
       const newParams = window.Head.getParams();
@@ -905,21 +981,19 @@
       updateViewUI(parseInt(e.target.value, 10));
     });
 
-    // Функция для клика по текстовым меткам (опционально)
     window.setViewFromLabel = function(val) {
       viewSlider.value = val;
       updateViewUI(val);
     };
 
-    // Инициализация при загрузке
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls();
-      updateViewUI(1); // По умолчанию Анфас (1)
+      updateViewUI(2); // По умолчанию Анфас (индекс 2)
 
       document.getElementById('resetBtn').addEventListener('click', () => {
-        viewSlider.value = 1;
-        updateViewUI(1);
+        viewSlider.value = 2;
+        updateViewUI(2);
       });
 
       document.getElementById('exportGeoBtn').addEventListener('click', () => {
