@@ -549,7 +549,9 @@
           window.Head.setMode('front');
           setDrawingMode(false);
           updateModeIndicator();
-          if (window.Head && window.Head.lastGeometry) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
+          // Перерисовать голову с челюстью
+          const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
+          window.Head.update(baseGeometry);
           [modeFront, modeLeft, modeRight].forEach(b => b.classList.remove('active'));
           modeFront.classList.add('active');
         });
@@ -558,7 +560,9 @@
           window.Head.setMode('left');
           setDrawingMode(true);
           updateModeIndicator();
-          if (window.Head && window.Head.lastGeometry) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
+          // Перерисовать голову без челюсти
+          const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
+          window.Head.update(baseGeometry);
           [modeFront, modeLeft, modeRight].forEach(b => b.classList.remove('active'));
           modeLeft.classList.add('active');
         });
@@ -567,7 +571,9 @@
           window.Head.setMode('right');
           setDrawingMode(true);
           updateModeIndicator();
-          if (window.Head && window.Head.lastGeometry) window.Head.update({ centerX: 400, topY: 150, headHeight: 500 });
+          // Перерисовать голову без челюсти
+          const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
+          window.Head.update(baseGeometry);
           [modeFront, modeLeft, modeRight].forEach(b => b.classList.remove('active'));
           modeRight.classList.add('active');
         });
