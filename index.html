@@ -425,14 +425,21 @@
         { id: 'P5', x: 397, y: 443 }  
       ];
 
-      // Новые точки для 3/4 правого (из скриншота)
+      // Точки для 3/4 правого (из скриншота)
       const PROFILE_JAW_RIGHT_3_4 = [
         { id: 'P0', x: 315, y: 427 },
         { id: 'P1', x: 342, y: 463 },
         { id: 'P2', x: 472, y: 498 },
         { id: 'P3', x: 534, y: 420 },
-        { id: 'P4', x: 526, y: 380 } // В скриншоте P5 нет, есть P4. Предполагаем, что это P5
+        { id: 'P4', x: 526, y: 380 }
       ];
+
+      // Точки для 3/4 левого (автоматическое зеркалирование правого)
+      const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
+        id: p.id,
+        x: 800 - p.x, // Зеркалим относительно 400 (центр): 400 + (400 - x) = 800 - x
+        y: p.y
+      }));
 
       const PRESETS = {
         front: {
@@ -584,7 +591,7 @@
       // Вычисление точек для 3/4 правого
       function getRight3QuarterPoints(h) {
         return PROFILE_JAW_RIGHT_3_4.map(p => {
-          if (p.id === 'P0' || p.id === 'P4') { // P4 здесь выступает как конечная точка на круге
+          if (p.id === 'P0' || p.id === 'P4') {
             const dx = p.x - h.cx;
             const dy = p.y - h.cy;
             const angle = Math.atan2(dy / h.ry, dx / h.rx);
@@ -596,6 +603,59 @@
           }
           return { ...p };
         });
+      }
+
+      // Вычисление точек для 3/4 левого
+      function getLeft3QuarterPoints(h) {
+        return PROFILE_JAW_LEFT_3_4.map(p => {
+          if (p.id === 'P0' || p.id === 'P4') {
+            const dx = p.x - h.cx;
+            const dy = p.y - h.cy;
+            const angle = Math.atan2(dy / h.ry, dx / h.rx);
+            return {
+              id: p.id,
+              x: h.cx + h.rx * Math.cos(angle),
+              y: h.cy + h.ry * Math.sin(angle)
+            };
+          }
+          return { ...p };
+        });
+      }
+
+      // Отрисовка гибридной линии (P0-P1 прямая, P1-P2 кривая, P2-P3 кривая, P3-P4 прямая)
+      function drawHybridCurve(headGroup, pts) {
+        const p0 = pts[0];
+        const p1 = pts[1];
+        const p2 = pts[2];
+        const p3 = pts[3];
+        const p4 = pts[4];
+
+        // Контрольные точки для сегмента P1-P2
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+        // Контрольные точки для сегмента P2-P3
+        const cp3x = p2.x + (p3.x - p1.x) / 6;
+        const cp3y = p2.y + (p3.y - p1.y) / 6;
+        const cp4x = p3.x - (p4.x - p2.x) / 6;
+        const cp4y = p3.y - (p4.y - p2.y) / 6;
+
+        const d = `M ${p0.x} ${p0.y} ` +
+                  `L ${p1.x} ${p1.y} ` + 
+                  `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
+                  `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
+                  `L ${p4.x} ${p4.y}`;
+
+        headGroup.appendChild(svgEl('path', {
+          d: d,
+          fill: 'none',
+          stroke: '#1f2937',
+          'stroke-width': 3,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round'
+        }));
       }
 
       function drawGrid(h) {
@@ -642,6 +702,14 @@
             t.textContent = pt.id;
             grid.appendChild(t);
           });
+        } else if (currentView === 'threeQuarterLeft') {
+          const pts = getLeft3QuarterPoints(h);
+          pts.forEach(pt => {
+            grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
+            const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
+            t.textContent = pt.id;
+            grid.appendChild(t);
+          });
         }
       }
 
@@ -671,44 +739,12 @@
         }
         else if (currentView === 'threeQuarterRight') {
           const pts = getRight3QuarterPoints(h);
-          if (pts.length > 0) {
-            // Формируем путь: P0 -> P1 (прямая) -> кривая Безье до P2 -> кривая Безье до P3 -> P4 (прямая)
-            const p0 = pts[0];
-            const p1 = pts[1];
-            const p2 = pts[2];
-            const p3 = pts[3];
-            const p4 = pts[4];
-
-            // Расчет контрольных точек для сглаживания (Catmull-Rom в Безье)
-            // Сегмент P1-P2 (используем контрольные точки от P1.5)
-            const cp1x = p1.x + (p2.x - p0.x) / 6;
-            const cp1y = p1.y + (p2.y - p0.y) / 6;
-            const cp2x = p2.x - (p3.x - p1.x) / 6;
-            const cp2y = p2.y - (p3.y - p1.y) / 6;
-
-            // Сегмент P2-P3 (используем контрольные точки от P2.5)
-            const cp3x = p2.x + (p3.x - p1.x) / 6;
-            const cp3y = p2.y + (p3.y - p1.y) / 6;
-            const cp4x = p3.x - (p4.x - p2.x) / 6;
-            const cp4y = p3.y - (p4.y - p2.y) / 6;
-
-            const d = `M ${p0.x} ${p0.y} ` +
-                      `L ${p1.x} ${p1.y} ` + 
-                      `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
-                      `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
-                      `L ${p4.x} ${p4.y}`;
-
-            headGroup.appendChild(svgEl('path', {
-              d: d,
-              fill: 'none',
-              stroke: '#1f2937',
-              'stroke-width': 3,
-              'stroke-linecap': 'round',
-              'stroke-linejoin': 'round'
-            }));
-          }
+          if (pts.length > 0) drawHybridCurve(headGroup, pts);
         }
-        // Для threeQuarterLeft пока оставляем только круг (как было)
+        else if (currentView === 'threeQuarterLeft') {
+          const pts = getLeft3QuarterPoints(h);
+          if (pts.length > 0) drawHybridCurve(headGroup, pts);
+        }
       }
 
       function update(geo) {
