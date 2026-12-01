@@ -409,11 +409,14 @@
       const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      const params = {
+      // Дефолтные параметры (к ним привязаны все изначальные координаты)
+      const DEFAULT_PARAMS = {
         topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
         chinHeightShift: 0, chinWidth: 0.10,
         jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
       };
+
+      const params = { ...DEFAULT_PARAMS };
       
       // Базовые точки левого профиля
       const PROFILE_JAW_LEFT = [
@@ -425,7 +428,7 @@
         { id: 'P5', x: 397, y: 443 }  
       ];
 
-      // Точки для 3/4 правого (из скриншота)
+      // Точки для 3/4 правого
       const PROFILE_JAW_RIGHT_3_4 = [
         { id: 'P0', x: 315, y: 427 },
         { id: 'P1', x: 342, y: 463 },
@@ -434,42 +437,21 @@
         { id: 'P4', x: 526, y: 380 }
       ];
 
-      // Точки для 3/4 левого (автоматическое зеркалирование правого)
+      // Точки для 3/4 левого (зеркальные правому)
       const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
         id: p.id,
-        x: 800 - p.x, // Зеркалим относительно 400 (центр): 400 + (400 - x) = 800 - x
+        x: 800 - p.x,
         y: p.y
       }));
 
       const PRESETS = {
-        front: {
-          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-          chinHeightShift: 0, chinWidth: 0.10,
-          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-        },
-        left: {
-          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-          chinHeightShift: 0, chinWidth: 0.10,
-          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-        },
-        right: {
-          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-          chinHeightShift: 0, chinWidth: 0.10,
-          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-        },
-        threeQuarterLeft: {
-          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-          chinHeightShift: 0, chinWidth: 0.10,
-          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-        },
-        threeQuarterRight: {
-          topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-          chinHeightShift: 0, chinWidth: 0.10,
-          jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-        }
+        front: { ...DEFAULT_PARAMS },
+        left: { ...DEFAULT_PARAMS },
+        right: { ...DEFAULT_PARAMS },
+        threeQuarterLeft: { ...DEFAULT_PARAMS },
+        threeQuarterRight: { ...DEFAULT_PARAMS }
       };
 
-      const DEFAULT_PARAMS = Object.freeze({ ...PRESETS.front });
       let els = null;
       let currentView = 'front';
 
@@ -562,20 +544,34 @@
         };
       }
 
+      // Универсальная функция для применения ползунков к любой точке
+      function applyParamsToPoint(p, h) {
+        const dxWidth = (params.widthMul - DEFAULT_PARAMS.widthMul) * 150;
+        const dyLen = (params.jawLength - DEFAULT_PARAMS.jawLength) * 300;
+        const dyHeight = (params.chinHeightShift - DEFAULT_PARAMS.chinHeightShift) * 300;
+        
+        // Смещаем по X в зависимости от того, левая точка или правая
+        let newX = p.x + (p.x < h.cx ? -dxWidth : dxWidth);
+        // Смещаем по Y
+        let newY = p.y + dyLen + dyHeight;
+
+        return { ...p, x: newX, y: newY };
+      }
+
       function getProfilePoints(h) {
         const isRight = currentView === 'right';
         const centerX = 400; 
 
         return PROFILE_JAW_LEFT.map(p => {
           let targetX = p.x;
-          
-          if (isRight) {
-            targetX = centerX + (centerX - p.x);
-          }
+          if (isRight) targetX = centerX + (centerX - p.x);
+
+          // Применяем ползунки
+          let modified = applyParamsToPoint({ id: p.id, x: targetX, y: p.y }, h);
 
           if (p.id === 'P0' || p.id === 'P5') {
-            const dx = targetX - h.cx;
-            const dy = p.y - h.cy;
+            const dx = modified.x - h.cx;
+            const dy = modified.y - h.cy;
             const angle = Math.atan2(dy / h.ry, dx / h.rx);
             return {
               id: p.id,
@@ -583,17 +579,18 @@
               y: h.cy + h.ry * Math.sin(angle)
             };
           }
-          
-          return { id: p.id, x: targetX, y: p.y };
+          return modified;
         });
       }
 
-      // Вычисление точек для 3/4 правого
       function getRight3QuarterPoints(h) {
         return PROFILE_JAW_RIGHT_3_4.map(p => {
+          // Применяем ползунки
+          let modified = applyParamsToPoint(p, h);
+
           if (p.id === 'P0' || p.id === 'P4') {
-            const dx = p.x - h.cx;
-            const dy = p.y - h.cy;
+            const dx = modified.x - h.cx;
+            const dy = modified.y - h.cy;
             const angle = Math.atan2(dy / h.ry, dx / h.rx);
             return {
               id: p.id,
@@ -601,16 +598,18 @@
               y: h.cy + h.ry * Math.sin(angle)
             };
           }
-          return { ...p };
+          return modified;
         });
       }
 
-      // Вычисление точек для 3/4 левого
       function getLeft3QuarterPoints(h) {
         return PROFILE_JAW_LEFT_3_4.map(p => {
+          // Применяем ползунки
+          let modified = applyParamsToPoint(p, h);
+
           if (p.id === 'P0' || p.id === 'P4') {
-            const dx = p.x - h.cx;
-            const dy = p.y - h.cy;
+            const dx = modified.x - h.cx;
+            const dy = modified.y - h.cy;
             const angle = Math.atan2(dy / h.ry, dx / h.rx);
             return {
               id: p.id,
@@ -618,11 +617,10 @@
               y: h.cy + h.ry * Math.sin(angle)
             };
           }
-          return { ...p };
+          return modified;
         });
       }
 
-      // Отрисовка гибридной линии (P0-P1 прямая, P1-P2 кривая, P2-P3 кривая, P3-P4 прямая)
       function drawHybridCurve(headGroup, pts) {
         const p0 = pts[0];
         const p1 = pts[1];
@@ -630,13 +628,11 @@
         const p3 = pts[3];
         const p4 = pts[4];
 
-        // Контрольные точки для сегмента P1-P2
         const cp1x = p1.x + (p2.x - p0.x) / 6;
         const cp1y = p1.y + (p2.y - p0.y) / 6;
         const cp2x = p2.x - (p3.x - p1.x) / 6;
         const cp2y = p2.y - (p3.y - p1.y) / 6;
 
-        // Контрольные точки для сегмента P2-P3
         const cp3x = p2.x + (p3.x - p1.x) / 6;
         const cp3y = p2.y + (p3.y - p1.y) / 6;
         const cp4x = p3.x - (p4.x - p2.x) / 6;
@@ -676,6 +672,8 @@
 
         grid.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
 
+        // Отрисовка точек для наглядности
+        let pts = [];
         if (currentView === 'front') {
           const mR = h.headH * 0.012;
           const points = [
@@ -687,23 +685,14 @@
             grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
           }
         } else if (currentView === 'left' || currentView === 'right') {
-          const profilePts = getProfilePoints(h);
-          profilePts.forEach(pt => {
-            grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
-            const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
-            t.textContent = pt.id;
-            grid.appendChild(t);
-          });
+          pts = getProfilePoints(h);
         } else if (currentView === 'threeQuarterRight') {
-          const pts = getRight3QuarterPoints(h);
-          pts.forEach(pt => {
-            grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
-            const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
-            t.textContent = pt.id;
-            grid.appendChild(t);
-          });
+          pts = getRight3QuarterPoints(h);
         } else if (currentView === 'threeQuarterLeft') {
-          const pts = getLeft3QuarterPoints(h);
+          pts = getLeft3QuarterPoints(h);
+        }
+
+        if (pts.length > 0) {
           pts.forEach(pt => {
             grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
             const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
@@ -767,7 +756,8 @@
         const preset = PRESETS[presetName];
         if (!preset) return;
         currentView = presetName;
-        Object.assign(params, preset);
+        // Не сбрасываем параметры, чтобы ползунки продолжали работать
+        // Object.assign(params, preset); 
       }
 
       window.Head = { update, getParams, setParams, resetParams, applyPreset, DEFAULT_PARAMS, lastGeometry: null };
@@ -1038,6 +1028,7 @@
 
       document.getElementById('resetBtn').addEventListener('click', () => {
         viewSlider.value = 2;
+        window.Head.resetParams();
         updateViewUI(2);
       });
 
