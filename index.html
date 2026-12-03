@@ -542,14 +542,14 @@
 
         const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
         const dyHeight = (params.chinHeightShift - DEFAULT_PARAMS.chinHeightShift) * 300;
-        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200;
+        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200; // Выступ вперед/назад
         const dxAngle = (params.jawAngleWidth - DEFAULT_PARAMS.jawAngleWidth) * 200;
 
         if (type === '3/4') {
           if (p.id === 'P2') { // Подбородок
             newY += dyHeight;
-            // Смещаем по X в зависимости от стороны
-            newX += (p.x < h.cx ? -dxWidth : dxWidth);
+            newX += (p.x < h.cx ? -dxWidth : dxWidth); // Ширина
+            newX += dxAttach; // Вперед/назад
           }
         } else if (type === 'profile') {
           if (p.id === 'P3') { // Подбородок
@@ -758,7 +758,6 @@
 
       function applyPreset(presetName) {
         currentView = presetName;
-        // Не сбрасываем параметры
       }
 
       window.Head = { update, getParams, setParams, resetParams, applyPreset, DEFAULT_PARAMS, lastGeometry: null };
