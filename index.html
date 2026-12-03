@@ -507,8 +507,11 @@
         if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
 
         const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
-        const attachRatio = clamp(params.jawAttach, -0.98, 0.98);
-        const baseTheta = Math.asin(attachRatio);
+        
+        // ЖЕСТКО ФИКСИРУЕМ УГОЛ КРЕПЛЕНИЯ (чтобы в анфасе точки не ездили от ползунка jawAttach)
+        const fixedAttachRatio = DEFAULT_PARAMS.jawAttach;
+        const baseTheta = Math.asin(fixedAttachRatio);
+        
         const angleDX = params.jawAngleWidth * rx;
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
         const jawLen = Math.min(params.jawLength, maxJawLen);
@@ -518,8 +521,12 @@
           const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
-          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
+          
+          // А вот угол челюсти (красные точки) пусть двигается от jawAttach
+          const dynamicAngleDX = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200;
+          const angleX = clamp(attachX + sign * angleDX + sign * dynamicAngleDX, cx - rx * 1.2, cx + rx * 1.2);
           const angleY = attachY + jawDY;
+          
           return {
             attach: { x: attachX, y: attachY },
             angle: { x: angleX, y: angleY },
