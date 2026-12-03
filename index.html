@@ -417,26 +417,23 @@
 
       const params = { ...DEFAULT_PARAMS };
       
-      // Базовые точки левого профиля (P0-P5)
       const PROFILE_JAW_LEFT = [
-        { id: 'P0', x: 264, y: 368 }, // Крепление
+        { id: 'P0', x: 264, y: 368 }, 
         { id: 'P1', x: 268, y: 407 },
-        { id: 'P2', x: 229, y: 423 }, // Нос
-        { id: 'P3', x: 272, y: 517 }, // Подбородок
+        { id: 'P2', x: 229, y: 423 }, 
+        { id: 'P3', x: 272, y: 517 }, 
         { id: 'P4', x: 385, y: 490 },
-        { id: 'P5', x: 397, y: 443 }  // Крепление
+        { id: 'P5', x: 397, y: 443 }  
       ];
 
-      // Точки для 3/4 правого
       const PROFILE_JAW_RIGHT_3_4 = [
-        { id: 'P0', x: 315, y: 427 }, // Крепление
+        { id: 'P0', x: 315, y: 427 }, 
         { id: 'P1', x: 342, y: 463 },
-        { id: 'P2', x: 472, y: 498 }, // Подбородок
+        { id: 'P2', x: 472, y: 498 }, 
         { id: 'P3', x: 534, y: 420 },
-        { id: 'P4', x: 526, y: 380 }  // Крепление
+        { id: 'P4', x: 526, y: 380 }  
       ];
 
-      // Точки для 3/4 левого (зеркальные правому)
       const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
         id: p.id,
         x: 800 - p.x,
@@ -508,11 +505,14 @@
 
         const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
         
-        // ЖЕСТКО ФИКСИРУЕМ УГОЛ КРЕПЛЕНИЯ (чтобы в анфасе точки не ездили от ползунка jawAttach)
-        const fixedAttachRatio = DEFAULT_PARAMS.jawAttach;
-        const baseTheta = Math.asin(fixedAttachRatio);
+        // В АНФАСЕ ПОЛЗУНОК jawAttach НЕ ВЛИЯЕТ НИ НА ЧТО
+        const isFront = currentView === 'front';
+        const effectiveJawAttach = isFront ? DEFAULT_PARAMS.jawAttach : params.jawAttach;
+        const effectiveJawAngleWidth = isFront ? DEFAULT_PARAMS.jawAngleWidth : params.jawAngleWidth;
         
-        const angleDX = params.jawAngleWidth * rx;
+        const attachRatio = clamp(effectiveJawAttach, -0.98, 0.98);
+        const baseTheta = Math.asin(attachRatio);
+        const angleDX = effectiveJawAngleWidth * rx;
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
         const jawLen = Math.min(params.jawLength, maxJawLen);
         const jawDY = jawLen * headH;
@@ -522,9 +522,9 @@
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
           
-          // А вот угол челюсти (красные точки) пусть двигается от jawAttach
-          const dynamicAngleDX = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200;
-          const angleX = clamp(attachX + sign * angleDX + sign * dynamicAngleDX, cx - rx * 1.2, cx + rx * 1.2);
+          // В АНФАСЕ угол (красные точки) тоже не должен ездить от jawAttach
+          // Поэтому используем angleDX только от jawAngleWidth (который в анфасе фиксирован)
+          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
           const angleY = attachY + jawDY;
           
           return {
@@ -542,29 +542,28 @@
         };
       }
 
-      // Применение параметров для конкретных точек
       function applyParamsToPoint(p, h, type) {
         let newX = p.x;
         let newY = p.y;
 
         const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
         const dyHeight = (params.chinHeightShift - DEFAULT_PARAMS.chinHeightShift) * 300;
-        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200; // Выступ вперед/назад
+        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200; 
         const dxAngle = (params.jawAngleWidth - DEFAULT_PARAMS.jawAngleWidth) * 200;
 
         if (type === '3/4') {
-          if (p.id === 'P2') { // Подбородок
+          if (p.id === 'P2') { 
             newY += dyHeight;
-            newX += (p.x < h.cx ? -dxWidth : dxWidth); // Ширина
-            newX += dxAttach; // Вперед/назад
+            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
+            newX += dxAttach; 
           }
         } else if (type === 'profile') {
-          if (p.id === 'P3') { // Подбородок
+          if (p.id === 'P3') { 
             newY += dyHeight;
-            newX += dxAttach; // Вперед/назад
-            newX += (p.x < h.cx ? -dxWidth : dxWidth); // Ширина
+            newX += dxAttach; 
+            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
           }
-          if (p.id === 'P2') { // Нос
+          if (p.id === 'P2') { 
             newX += dxAngle;
           }
         }
@@ -580,7 +579,6 @@
           let targetX = p.x;
           if (isRight) targetX = centerX + (centerX - p.x);
 
-          // Применяем ползунки
           let modified = applyParamsToPoint({ id: p.id, x: targetX, y: p.y }, h, 'profile');
 
           if (p.id === 'P0' || p.id === 'P5') {
@@ -927,7 +925,6 @@
         const label = document.createElement('label');
         let displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
         
-        // Красивые названия для ползунков
         if (key === 'chinHeightShift') displayName = 'Высота подбородка';
         if (key === 'chinWidth') displayName = 'Ширина подбородка';
         if (key === 'jawAttach') displayName = 'Подбородок вперед/назад';
@@ -997,7 +994,6 @@
       updateBgTransform();
     });
 
-    // --- ЛОГИКА ПЕРЕКЛЮЧЕНИЯ РАКУРСА ---
     const viewSlider = document.getElementById('viewSlider');
     const labels = [
       document.getElementById('lbl-view-0'),
@@ -1038,7 +1034,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls();
-      updateViewUI(2); // По умолчанию Анфас
+      updateViewUI(2);
 
       document.getElementById('resetBtn').addEventListener('click', () => {
         viewSlider.value = 2;
@@ -1070,7 +1066,6 @@
       });
     });
     
-    // --- РЕЖИМ РИСОВАНИЯ ---
     const canvasContainer = document.getElementById('canvasContainer');
     const mainSvg = document.getElementById('mainSvg');
     const toggleDrawBtn = document.getElementById('toggleDrawBtn');
