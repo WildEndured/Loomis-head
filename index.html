@@ -409,7 +409,6 @@
       const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      // Дефолтные параметры (к ним привязаны все изначальные координаты)
       const DEFAULT_PARAMS = {
         topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
         chinHeightShift: 0, chinWidth: 0.10,
@@ -418,23 +417,23 @@
 
       const params = { ...DEFAULT_PARAMS };
       
-      // Базовые точки левого профиля
+      // Базовые точки левого профиля (P0-P5)
       const PROFILE_JAW_LEFT = [
-        { id: 'P0', x: 264, y: 368 }, 
+        { id: 'P0', x: 264, y: 368 }, // Крепление
         { id: 'P1', x: 268, y: 407 },
-        { id: 'P2', x: 229, y: 423 },
-        { id: 'P3', x: 272, y: 517 },
+        { id: 'P2', x: 229, y: 423 }, // Нос
+        { id: 'P3', x: 272, y: 517 }, // Подбородок
         { id: 'P4', x: 385, y: 490 },
-        { id: 'P5', x: 397, y: 443 }  
+        { id: 'P5', x: 397, y: 443 }  // Крепление
       ];
 
       // Точки для 3/4 правого
       const PROFILE_JAW_RIGHT_3_4 = [
-        { id: 'P0', x: 315, y: 427 },
+        { id: 'P0', x: 315, y: 427 }, // Крепление
         { id: 'P1', x: 342, y: 463 },
-        { id: 'P2', x: 472, y: 498 },
+        { id: 'P2', x: 472, y: 498 }, // Подбородок
         { id: 'P3', x: 534, y: 420 },
-        { id: 'P4', x: 526, y: 380 }
+        { id: 'P4', x: 526, y: 380 }  // Крепление
       ];
 
       // Точки для 3/4 левого (зеркальные правому)
@@ -443,14 +442,6 @@
         x: 800 - p.x,
         y: p.y
       }));
-
-      const PRESETS = {
-        front: { ...DEFAULT_PARAMS },
-        left: { ...DEFAULT_PARAMS },
-        right: { ...DEFAULT_PARAMS },
-        threeQuarterLeft: { ...DEFAULT_PARAMS },
-        threeQuarterRight: { ...DEFAULT_PARAMS }
-      };
 
       let els = null;
       let currentView = 'front';
@@ -544,16 +535,32 @@
         };
       }
 
-      // Универсальная функция для применения ползунков к любой точке
-      function applyParamsToPoint(p, h) {
-        const dxWidth = (params.widthMul - DEFAULT_PARAMS.widthMul) * 150;
-        const dyLen = (params.jawLength - DEFAULT_PARAMS.jawLength) * 300;
+      // Применение параметров для конкретных точек
+      function applyParamsToPoint(p, h, type) {
+        let newX = p.x;
+        let newY = p.y;
+
+        const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
         const dyHeight = (params.chinHeightShift - DEFAULT_PARAMS.chinHeightShift) * 300;
-        
-        // Смещаем по X в зависимости от того, левая точка или правая
-        let newX = p.x + (p.x < h.cx ? -dxWidth : dxWidth);
-        // Смещаем по Y
-        let newY = p.y + dyLen + dyHeight;
+        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200;
+        const dxAngle = (params.jawAngleWidth - DEFAULT_PARAMS.jawAngleWidth) * 200;
+
+        if (type === '3/4') {
+          if (p.id === 'P2') { // Подбородок
+            newY += dyHeight;
+            // Смещаем по X в зависимости от стороны
+            newX += (p.x < h.cx ? -dxWidth : dxWidth);
+          }
+        } else if (type === 'profile') {
+          if (p.id === 'P3') { // Подбородок
+            newY += dyHeight;
+            newX += dxAttach; // Вперед/назад
+            newX += (p.x < h.cx ? -dxWidth : dxWidth); // Ширина
+          }
+          if (p.id === 'P2') { // Нос
+            newX += dxAngle;
+          }
+        }
 
         return { ...p, x: newX, y: newY };
       }
@@ -567,7 +574,7 @@
           if (isRight) targetX = centerX + (centerX - p.x);
 
           // Применяем ползунки
-          let modified = applyParamsToPoint({ id: p.id, x: targetX, y: p.y }, h);
+          let modified = applyParamsToPoint({ id: p.id, x: targetX, y: p.y }, h, 'profile');
 
           if (p.id === 'P0' || p.id === 'P5') {
             const dx = modified.x - h.cx;
@@ -585,8 +592,7 @@
 
       function getRight3QuarterPoints(h) {
         return PROFILE_JAW_RIGHT_3_4.map(p => {
-          // Применяем ползунки
-          let modified = applyParamsToPoint(p, h);
+          let modified = applyParamsToPoint(p, h, '3/4');
 
           if (p.id === 'P0' || p.id === 'P4') {
             const dx = modified.x - h.cx;
@@ -604,8 +610,7 @@
 
       function getLeft3QuarterPoints(h) {
         return PROFILE_JAW_LEFT_3_4.map(p => {
-          // Применяем ползунки
-          let modified = applyParamsToPoint(p, h);
+          let modified = applyParamsToPoint(p, h, '3/4');
 
           if (p.id === 'P0' || p.id === 'P4') {
             const dx = modified.x - h.cx;
@@ -672,7 +677,6 @@
 
         grid.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
 
-        // Отрисовка точек для наглядности
         let pts = [];
         if (currentView === 'front') {
           const mR = h.headH * 0.012;
@@ -753,11 +757,8 @@
       function resetParams() { Object.assign(params, DEFAULT_PARAMS); currentView = 'front'; }
 
       function applyPreset(presetName) {
-        const preset = PRESETS[presetName];
-        if (!preset) return;
         currentView = presetName;
-        // Не сбрасываем параметры, чтобы ползунки продолжали работать
-        // Object.assign(params, preset); 
+        // Не сбрасываем параметры
       }
 
       window.Head = { update, getParams, setParams, resetParams, applyPreset, DEFAULT_PARAMS, lastGeometry: null };
@@ -918,7 +919,14 @@
         const group = document.createElement('div');
         group.className = 'control-group';
         const label = document.createElement('label');
-        const displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        let displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        
+        // Красивые названия для ползунков
+        if (key === 'chinHeightShift') displayName = 'Высота подбородка';
+        if (key === 'chinWidth') displayName = 'Ширина подбородка';
+        if (key === 'jawAttach') displayName = 'Подбородок вперед/назад';
+        if (key === 'jawAngleWidth') displayName = 'Нос вперед/назад';
+
         label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
         const input = document.createElement('input');
         input.type = 'range';
