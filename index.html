@@ -118,7 +118,6 @@
       align-items: center;
     }
 
-    /* Новые стили для групп */
     .param-group-title {
       font-size: 0.85rem;
       font-weight: 700;
@@ -416,25 +415,23 @@
       'use strict';
       const NS = 'http://www.w3.org/2000/svg';
 
-      const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      // Новая структура параметров, вдохновленная примером
+      // Обновленная структура параметров по методу Лумиса
       const DEFAULT_PARAMS = {
-        // Head (Ball)
-        headWidth: 1.0,
-        headHeight: 1.0,
-        topShift: 0,
-        backShift: 0,
+        // Head (Ball) - Loomis style
+        cut: 0.73,       // Ширина головы (базовый множитель ширины)
+        top: 1.0,        // Высота макушки (масштаб верхней половины)
+        back: 1.0,       // Выступ затылка (масштаб глубины в профиль/3/4)
         // Jawline
         jawStart: 0,
         jawLength: 0.35,
         jawTilt: 10,
-        jawWidth: 0.50,
+        jawWidth: 0.62,
         // Chin
         chinHeight: 1.0,
         chinFront: 0.85,
-        chinWidth: 0.03, // <-- Изменено на минимальное значение (0.03)
+        chinWidth: 0.03, // Минимальное значение по умолчанию
         chinRound: 0.5,
       };
 
@@ -503,33 +500,35 @@
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
-        // 1. Ширина головы — работает в Анфасе и 3/4, НЕ работает в Профиле
-        let effectiveWidth = params.headWidth;
-        if (currentView === 'left' || currentView === 'right') {
-          effectiveWidth = 1.0;
-        }
+        // Базовые линии L0 (верх) и L3 (низ черепа) по пропорциям Лумиса
+        const baseL0 = topY + 0 * headH;
+        const baseL3 = topY + 0.6 * headH; 
+        const baseRy = (baseL3 - baseL0) / 2;
+        const baseCy = (baseL0 + baseL3) / 2;
 
-        // 2. Вершина головы — двигает L0
-        let l0 = topY + L0_BASE * headH + params.topShift * headH;
-        
-        // 3. Затылок головы — двигает L3 (работает в Профиле и 3/4, отключен в Анфасе)
-        let effectiveBackShift = params.backShift;
-        if (currentView === 'front') {
-          effectiveBackShift = 0;
-        }
-        let l3 = topY + L3_BASE * headH + effectiveBackShift * headH;
+        // 1. Высота макушки (top): масштабирует верхнюю половину относительно центра baseCy
+        let l0 = baseCy - (baseRy * params.top);
+        const l3 = baseL3; // Низ черепа фиксирован относительно базы
 
+        // Защита от схлопывания эллипса
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
-          const mid = (l0 + l3) / 2;
-          l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
-          l3 = mid + (MIN_GAP_L0_L3 * headH) / 2;
+          l0 = l3 - MIN_GAP_L0_L3 * headH;
         }
 
+        // Пересчитываем реальный центр и вертикальный радиус
+        const ry = (l3 - l0) / 2;
         const cy = (l0 + l3) / 2;
-        const ry = ((l3 - l0) / 2) * params.headHeight;
+
+        // 2. Ширина головы (cut) и Выступ затылка (back)
+        let effectiveWidth = params.cut;
+        // В видах сбоку и 3/4 "Выступ затылка" добавляет глубину, визуально расширяя череп
+        if (currentView !== 'front') {
+          effectiveWidth = params.cut * params.back;
+        }
         const rx = ry * effectiveWidth;
 
-        let l4 = topY + L4_BASE * headH + (params.chinHeight - 1.0) * headH;
+        // 3. Подбородок и челюсть
+        let l4 = topY + 0.8 * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
         if (l4 < l4Min) l4 = l4Min;
@@ -542,7 +541,6 @@
 
         const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
         
-        // В АНФАСЕ ползунок jawAttach не влияет ни на что
         const isFront = currentView === 'front';
         const effectiveJawStart = isFront ? 0 : params.jawStart;
         const effectiveJawTilt = isFront ? 10 : params.jawTilt;
@@ -598,10 +596,6 @@
             newX += dxFront; 
             newX += (p.x < h.cx ? -dxWidth : dxWidth); 
             newY += dxRound;
-          }
-          if (p.id === 'P2') { 
-            // P2 - это нос в профиле. Выступ носа регулируем через что-то. 
-            // В текущей модели нет ползунка носа, оставим как есть.
           }
         }
 
@@ -707,7 +701,7 @@
         const lines = [
           { y: h.l0, label: 'L0' }, { y: h.l0 + (h.l3 - h.l0) / 3, label: 'L1' },
           { y: h.l0 + (2 * (h.l3 - h.l0)) / 3, label: 'L2' }, { y: h.l3, label: 'L3' },
-          { y: h.l4, label: 'L4' }, { y: h.topY + L5_BASE * h.headH, label: 'L5' },
+          { y: h.l4, label: 'L4' }, { y: h.topY + 1.0 * h.headH, label: 'L5' },
         ];
 
         for (const { y, label } of lines) {
@@ -958,16 +952,15 @@
       const params = window.Head.getParams();
 
       const groups = {
-        'Head (Ball)': ['headWidth', 'headHeight', 'topShift', 'backShift'],
+        'Head (Ball)': ['cut', 'top', 'back'],
         'Jawline': ['jawStart', 'jawLength', 'jawTilt', 'jawWidth'],
         'Chin': ['chinHeight', 'chinFront', 'chinWidth', 'chinRound'],
       };
 
       const labels = {
-        headWidth: 'Ширина Головы',
-        headHeight: 'Высота Головы',
-        topShift: 'Вершина Головы',
-        backShift: 'Затылок Головы',
+        cut: 'Ширина головы',
+        top: 'Высота макушки',
+        back: 'Выступ затылка',
         jawStart: 'Начало челюсти',
         jawLength: 'Длина челюсти',
         jawTilt: 'Наклон челюсти',
@@ -996,9 +989,10 @@
           const input = document.createElement('input');
           input.type = 'range';
           
-          // Настройки диапазонов для новых ползунков
-          if (key === 'headWidth') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
-          else if (key === 'headHeight') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
+          // Настройки диапазонов для новых ползунков (Loomis style)
+          if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
+          else if (key === 'top') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
+          else if (key === 'back') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'jawStart') { input.min = -60; input.max = 60; input.step = 1; }
           else if (key === 'jawLength') { input.min = 0; input.max = 1.2; input.step = 0.01; }
           else if (key === 'jawTilt') { input.min = -40; input.max = 70; input.step = 1; }
@@ -1007,7 +1001,6 @@
           else if (key === 'chinFront') { input.min = 0.4; input.max = 1.4; input.step = 0.01; }
           else if (key === 'chinWidth') { input.min = 0.03; input.max = 0.6; input.step = 0.01; }
           else if (key === 'chinRound') { input.min = 0; input.max = 1; input.step = 0.01; }
-          else { input.min = -1; input.max = 1; input.step = 0.01; } // для topShift, backShift
 
           input.value = defaultValue;
           inputRefs[key] = input;
