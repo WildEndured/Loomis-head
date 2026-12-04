@@ -480,8 +480,23 @@
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
+        // 1. Ширина головы — работает в Анфасе и 3/4, НЕ работает в Профиле
+        let effectiveWidthMul = params.widthMul;
+        if (currentView === 'left' || currentView === 'right') {
+          effectiveWidthMul = DEFAULT_PARAMS.widthMul;
+        }
+
+        // 2. Вершина головы — двигает только L0 (не влияет на радиус напрямую)
         let l0 = topY + L0_BASE * headH + params.topShift * headH;
-        let l3 = topY + L3_BASE * headH + params.bottomShift * headH;
+        
+        // 3. Затылок головы — двигает L3, работает в Профиле и 3/4, не работает в Анфасе
+        let effectiveBottomShift = params.bottomShift;
+        if (currentView === 'front') {
+          effectiveBottomShift = DEFAULT_PARAMS.bottomShift;
+        }
+        let l3 = topY + L3_BASE * headH + effectiveBottomShift * headH;
+
+        // Минимальный зазор между L0 и L3
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
           const mid = (l0 + l3) / 2;
           l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
@@ -490,7 +505,7 @@
 
         const cy = (l0 + l3) / 2;
         const ry = ((l3 - l0) / 2) * params.radiusMul;
-        const rx = ry * params.widthMul;
+        const rx = ry * effectiveWidthMul;
 
         let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
@@ -505,7 +520,6 @@
 
         const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
         
-        // В АНФАСЕ ПОЛЗУНОК jawAttach НЕ ВЛИЯЕТ НИ НА ЧТО
         const isFront = currentView === 'front';
         const effectiveJawAttach = isFront ? DEFAULT_PARAMS.jawAttach : params.jawAttach;
         const effectiveJawAngleWidth = isFront ? DEFAULT_PARAMS.jawAngleWidth : params.jawAngleWidth;
@@ -522,8 +536,6 @@
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
           
-          // В АНФАСЕ угол (красные точки) тоже не должен ездить от jawAttach
-          // Поэтому используем angleDX только от jawAngleWidth (который в анфасе фиксирован)
           const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
           const angleY = attachY + jawDY;
           
@@ -929,6 +941,9 @@
         if (key === 'chinWidth') displayName = 'Ширина подбородка';
         if (key === 'jawAttach') displayName = 'Подбородок вперед/назад';
         if (key === 'jawAngleWidth') displayName = 'Нос вперед/назад';
+        if (key === 'widthMul') displayName = 'Ширина Головы';
+        if (key === 'topShift') displayName = 'Вершина Головы';
+        if (key === 'bottomShift') displayName = 'Затылок Головы';
 
         label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
         const input = document.createElement('input');
