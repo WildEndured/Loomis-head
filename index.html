@@ -2,1155 +2,1487 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Генератор геометрии головы (SVG)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Голова Лумиса — 3D</title>
   <style>
     :root {
-      --bg-color: #f4f6f8;
-      --panel-bg: #ffffff;
-      --text-color: #1f2937;
-      --accent-color: #2563eb;
-      --accent-hover: #1d4ed8;
-      --border-color: #e5e7eb;
-      --draw-color: #f59e0b;
+      --bg: #fff7fa;
+      --surface: #ffffff;
+      --ink: #3a2b3f;
+      --ink-2: #7a6880;
+      --accent: #ff5c93;
+      --accent-ink: #c2255c;
+      --pressed: #ffd9e6;
+      --chip: #ece6ff;
+      --track: #ffe3ee;
+      --edge: #f6cddc;
+      --edge-w: 1.5px;
+      --card-shadow: 0 3px 0 #f6d6e2;
+      --btn-shadow: 0 2px 0 #f6cddc;
+      --grid: #ffdfeb;
+      --radius: 18px;
+      --pill: 999px;
+      --guide-red: #f03e6e;
+      --guide-blue: #3b7cff;
+      --sphere: #d4ccdc;
+      --label-halo: #ffffff;
+      --font-head: "Mochiy Pop One", "Jua", "Zen Maru Gothic", sans-serif;
+      --font-body: "Zen Maru Gothic", "Jua", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+      --panel-w: 340px;
+      --halo: -1.5px -1.5px 0 var(--label-halo), 1.5px -1.5px 0 var(--label-halo), -1.5px 1.5px 0 var(--label-halo), 1.5px 1.5px 0 var(--label-halo), 0 -2px 0 var(--label-halo), 0 2px 0 var(--label-halo), -2px 0 0 var(--label-halo), 2px 0 0 var(--label-halo);
     }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--ink); font: 500 14px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; overflow: hidden; }
+    button, input, select { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
 
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background-color: var(--bg-color);
-      color: var(--text-color);
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
+    .app { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w); grid-template-rows: minmax(0, 1fr); height: 100dvh; }
 
-    header {
-      background: var(--panel-bg);
-      border-bottom: 1px solid var(--border-color);
-      padding: 1rem 2rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-shrink: 0;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
+    .stage { position: relative; overflow: hidden; min-width: 0; background: var(--bg); }
+    .sheet, .underlay, .gl, .labels { position: absolute; inset: 0; }
+    .sheet, .labels { pointer-events: none; }
+    .sheet { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 24px 24px; background-position: -1px -1px; }
+    .underlay { overflow: hidden; pointer-events: none; }
+    .underlay img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: center; user-select: none; }
+    .underlay img:not([src]) { display: none; }
+    .gl canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    .gl canvas:active { cursor: grabbing; }
 
-    header h1 {
-      margin: 0;
-      font-size: 1.25rem;
-      font-weight: 600;
-    }
+    .guide-label { position: absolute; left: 0; top: 0; font: 700 17px/1 var(--font-body); text-shadow: var(--halo); white-space: nowrap; will-change: transform; }
+    .guide-label--red { color: var(--guide-red); }
+    .guide-label--blue { color: var(--guide-blue); }
+    .guide-label--ink { color: var(--ink); }
 
-    .header-buttons {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
+    .title { position: absolute; left: 32px; top: 28px; pointer-events: none; }
+    .title h1 { display: inline; margin: 0; font: 400 26px/1.3 var(--font-head); letter-spacing: 0.02em; background: linear-gradient(transparent 58%, var(--pressed) 58%, var(--pressed) 92%, transparent 92%); padding: 0 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+    .title p { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--ink-2); text-shadow: var(--halo); }
 
-    .main-layout {
-      display: flex;
-      flex: 1;
-      overflow: hidden;
-    }
+    .hints { position: absolute; left: 32px; bottom: 30px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.75; pointer-events: none; text-shadow: var(--halo); display: grid; grid-template-columns: max-content max-content; column-gap: 1em; }
+    .hints li { display: contents; }
+    .hints b { font-weight: 700; }
 
-    .canvas-container {
-      flex: 1;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 2rem;
-      background-color: #eef1f5;
-      background-image: 
-        linear-gradient(45deg, #e2e6ea 25%, transparent 25%), 
-        linear-gradient(-45deg, #e2e6ea 25%, transparent 25%), 
-        linear-gradient(45deg, transparent 75%, #e2e6ea 75%), 
-        linear-gradient(-45deg, transparent 75%, #e2e6ea 75%);
-      background-size: 20px 20px;
-      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-      overflow: auto;
-      position: relative;
-    }
+    .view-tools { position: absolute; right: 30px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .history { display: flex; gap: 6px; }
+    .angles { display: flex; align-items: center; gap: 8px; }
+    .angles-label { font-size: 12px; font-weight: 700; text-shadow: var(--halo); }
 
-    .canvas-container.drawing-mode,
-    .canvas-container.drawing-mode svg {
-      cursor: crosshair !important;
-    }
+    .drop-cover { position: absolute; inset: 22px; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--bg) 70%, transparent); pointer-events: none; font: 400 22px var(--font-head); }
 
-    svg {
-      background: white;
-      border-radius: 8px;
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-      max-width: 100%;
-      max-height: 100%;
-      display: block;
-    }
+    .fit-layer { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+    .fit-pt { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid var(--accent); border-radius: 50%; background: color-mix(in srgb, var(--surface) 55%, transparent); box-shadow: 0 0 0 2px var(--surface); cursor: grab; touch-action: none; }
+    .fit-pt::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--accent-ink); }
+    .fit-pt:active { cursor: grabbing; }
+    .fit-bar { position: absolute; right: 30px; bottom: 112px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 6px 6px 6px 16px; background: var(--surface); border-radius: var(--pill); box-shadow: var(--card-shadow); font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .fit-bar span { overflow: hidden; text-overflow: ellipsis; }
+    .app:has(.fit-bar:not([hidden])) .hints { display: none; }
 
-    .controls-panel {
-      width: 360px;
-      background: var(--panel-bg);
-      border-left: 1px solid var(--border-color);
-      padding: 1.5rem;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-      flex-shrink: 0;
-    }
+    .panel { position: relative; min-width: 0; min-height: 0; background: var(--bg); display: flex; flex-direction: column; }
+    .panel-body { overflow-x: hidden; overflow-y: auto; flex: 1; overscroll-behavior: contain; padding: 0 26px 14px 4px; scrollbar-width: none; }
+    .panel-body::-webkit-scrollbar { display: none; }
 
-    .panel-section {
-      border-bottom: 1px solid var(--border-color);
-      padding-bottom: 1rem;
-    }
-    .panel-section:last-child {
-      border-bottom: none;
-    }
+    .scrollbar { position: absolute; right: 4px; top: 12px; bottom: 12px; width: 16px; border-radius: var(--pill); background: var(--track); cursor: pointer; touch-action: none; }
+    .scrollbar[hidden] { display: none; }
+    .scrollbar-thumb { position: absolute; left: 2px; right: 2px; top: 0; min-height: 44px; border-radius: var(--pill); background: var(--accent); opacity: 0.55; transition: opacity 0.12s; cursor: grab; }
+    .scrollbar:hover .scrollbar-thumb, .scrollbar.dragging .scrollbar-thumb { opacity: 0.9; }
 
-    .panel-title {
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin: 0 0 0.75rem 0;
-      color: #111827;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+    .panel-top { display: flex; justify-content: flex-end; align-items: center; padding: 14px 0 10px; }
 
-    .control-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      margin-bottom: 0.75rem;
-    }
+    .sec { padding-bottom: 16px; margin-bottom: 12px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+    .sec-h { display: flex; align-items: center; margin: 0 0 10px; padding: 14px 14px 0; font: 400 15px/1 var(--font-head); }
+    .sec-h span { background: var(--chip); padding: 7px 14px 6px; border-radius: var(--pill); }
+    .sec-body { padding: 0 16px; }
 
-    .control-group.row {
-      flex-direction: row;
-      align-items: center;
-      gap: 0.5rem;
-    }
+    .note { margin: 0 0 8px; font-size: 12px; color: var(--ink-2); line-height: 1.6; }
+    .note:empty { display: none; }
 
-    .control-group label {
-      font-size: 0.8rem;
-      font-weight: 500;
-      display: flex;
-      justify-content: space-between;
-      color: #4b5563;
-    }
+    .sliders { display: grid; gap: 4px; }
+    .slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label value" "range range"; column-gap: 8px; font-size: 13px; }
+    .group-h { margin: 12px 0 2px; padding-bottom: 3px; font: 400 13px/1.2 var(--font-head); color: var(--accent-ink); border-bottom: 2px dotted var(--track); }
+    .group-h:first-child { margin-top: 2px; }
+    .slider label { grid-area: label; font-weight: 700; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .slider output { grid-area: value; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--accent-ink); line-height: 1.4; }
+    .slider input { grid-area: range; }
 
-    .control-group .value-display {
-      color: var(--accent-color);
-      font-family: monospace;
-      font-weight: 600;
-    }
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: var(--track); border-radius: var(--pill); }
+    input[type="range"]::-moz-range-track { height: 6px; background: var(--track); border-radius: var(--pill); }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -6px; background: var(--accent); border: 3px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--accent); }
+    input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; background: var(--accent); border: 3px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--accent); }
 
-    input[type="range"] {
-      width: 100%;
-      cursor: pointer;
-      accent-color: var(--accent-color);
-    }
+    .btn { min-height: 34px; padding: 5px 14px; border: var(--edge-w) solid var(--edge); border-radius: var(--pill); background: var(--surface); box-shadow: var(--btn-shadow); font-weight: 700; font-size: 13px; line-height: 1.3; cursor: pointer; white-space: nowrap; transition: transform 0.08s ease-out, box-shadow 0.08s ease-out; }
+    .btn:hover { background: color-mix(in srgb, var(--pressed) 45%, var(--surface)); }
+    .btn:active { transform: translateY(2px); box-shadow: none; }
+    .btn:disabled { color: var(--ink-2); opacity: 0.55; cursor: default; background: var(--surface); transform: none; box-shadow: none; }
+    .btn[aria-pressed="true"], .btn[aria-selected="true"] { background: var(--pressed); color: var(--ink); border-color: var(--accent); }
+    .btn-small { min-height: 28px; padding: 3px 12px; font-size: 12px; }
+    .btn-icon { min-width: 34px; padding: 0; font-size: 16px; }
+    .btn-strong { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 14px; min-height: 42px; }
+    .btn-strong:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
 
-    input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      cursor: pointer;
-      accent-color: var(--accent-color);
-    }
+    .tabs, .angles .seg { display: flex; border-radius: var(--pill); box-shadow: var(--btn-shadow); }
+    .tabs { margin-bottom: 10px; }
+    .tabs .btn, .angles .seg .btn { flex: 1; border-radius: 0; box-shadow: none; }
+    .tabs .btn + .btn, .angles .seg .btn + .btn { border-left-width: 0; }
+    .tabs .btn:first-child, .angles .seg .btn:first-child { border-radius: var(--pill) 0 0 var(--pill); }
+    .tabs .btn:last-child, .angles .seg .btn:last-child { border-radius: 0 var(--pill) var(--pill) 0; }
+    .tabs .btn.has-image::after { content: "●"; font-size: 8px; margin-left: 4px; vertical-align: 2px; color: var(--accent-ink); }
 
-    input[type="file"] {
-      font-size: 0.85rem;
-      width: 100%;
-      margin-bottom: 0.5rem;
-    }
+    .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .toggles, .saves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .saves { margin-top: 0; margin-bottom: 6px; }
 
-    .btn {
-      padding: 0.5rem 0.8rem;
-      background-color: var(--accent-color);
-      color: white;
-      border: none;
-      border-radius: 6px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
-      font-size: 0.85rem;
-      text-align: center;
-    }
+    .underlay-file { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }
+    .file-name { flex: 1; min-width: 0; font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .btn:hover { background-color: var(--accent-hover); }
-    .btn:active { transform: scale(0.98); }
+    .panel-foot { display: flex; justify-content: center; padding: 2px 0 6px; }
+    .link-btn { border: 0; background: none; padding: 6px 10px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+    .link-btn:hover { color: var(--accent-ink); }
 
-    .btn-secondary { background-color: #6b7280; }
-    .btn-secondary:hover { background-color: #4b5563; }
+    .about { width: min(460px, calc(100vw - 32px)); max-height: min(80dvh, 720px); padding: 22px 22px 18px; border: 0; border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--card-shadow); overflow-y: auto; overscroll-behavior: contain; }
+    .about::backdrop { background: rgb(58 43 63 / 0.35); }
+    .about h2 { margin: 0 0 12px; font: 400 18px/1.3 var(--font-head); }
+    .about h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: var(--accent-ink); }
+    .about p { margin: 0 0 6px; font-size: 13px; line-height: 1.75; }
+    .about a { color: var(--accent-ink); font-weight: 700; }
+    .about-close { display: flex; justify-content: center; margin-top: 16px; }
+    .about-close .btn { min-width: 120px; }
 
-    .btn-success { background-color: #16a34a; }
-    .btn-success:hover { background-color: #15803d; }
+    .sheet-handle { display: none; }
 
-    .btn-warning { background-color: #d97706; }
-    .btn-warning:hover { background-color: #b45309; }
-
-    .btn.active {
-      background-color: #dc2626;
-      box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 0.5rem;
-    }
-    .btn-row .btn {
-      flex: 1;
-    }
-
-    .view-slider-container {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      margin-bottom: 0.5rem;
-    }
-    
-    .view-slider-labels {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.7rem;
-      color: #4b5563;
-      font-weight: 500;
-      text-align: center;
-    }
-
-    .view-slider-labels span {
-      cursor: pointer;
-      padding: 2px 4px;
-      border-radius: 4px;
-      transition: background 0.2s, color 0.2s;
-      flex: 1;
-    }
-    
-    .view-slider-labels span.active {
-      color: var(--accent-color);
-      background-color: #eff6ff;
-      font-weight: 600;
-    }
-
-    .points-list {
-      max-height: 200px;
-      overflow-y: auto;
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
-      padding: 0.5rem;
-      margin-bottom: 0.75rem;
-      background: #f9fafb;
-    }
-
-    .point-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 6px 8px;
-      border: 1px solid #e5e7eb;
-      border-radius: 4px;
-      font-size: 0.8rem;
-      margin-bottom: 4px;
-      background: white;
-    }
-    .point-item:last-child { margin-bottom: 0; }
-    .point-item .del-btn {
-      padding: 2px 8px;
-      background: #dc2626;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      font-weight: bold;
-      font-size: 1rem;
-      line-height: 1;
-    }
-    .point-item .del-btn:hover { background: #b91c1c; }
-
-    .legend {
-      font-size: 0.8rem;
-      color: #4b5563;
-    }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.4rem;
-      line-height: 1.3;
-    }
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    @media (max-width: 768px) {
-      .main-layout { flex-direction: column; }
-      .controls-panel {
-        width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--border-color);
-        max-height: 50vh;
-      }
-      .canvas-container { padding: 1rem; }
+    @media (max-width: 767px) {
+      .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+      .panel { height: 50px; border-top: var(--edge-w) solid var(--track); }
+      .panel.open { height: min(56dvh, 520px); }
+      .panel:not(.open) .panel-body { display: none; }
+      .panel-body { padding: 0 26px 10px 10px; }
+      .scrollbar { top: 54px; }
+      .sheet-handle { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; flex: none; border: 0; background: var(--bg); font: 400 15px/1 var(--font-head); cursor: pointer; position: relative; }
+      .sheet-handle::before { content: ""; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--pill); background: var(--track); }
+      .sheet-handle::after { content: "▲"; font-size: 10px; color: var(--accent-ink); }
+      .panel.open .sheet-handle::after { content: "▼"; }
+      .title { left: 16px; top: 14px; }
+      .title h1 { font-size: 22px; }
+      .title p { font-size: 12px; }
+      .hints { left: 16px; top: 72px; bottom: auto; font-size: 11px; column-gap: 0.6em; }
+      .app:has(.panel.open) .hints { display: none; }
+      .view-tools { right: 14px; bottom: 14px; }
+      .angles-label { display: none; }
+      .fit-bar { right: 14px; bottom: 98px; }
     }
   </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
+<div class="app">
+  <main class="stage" id="stage">
+    <div class="sheet" aria-hidden="true"></div>
+    <div class="underlay" id="underlay"><img id="underlay-img" alt=""></div>
+    <div class="gl" id="gl"></div>
+    <div class="labels" id="labels" aria-hidden="true"></div>
+    <div class="fit-layer" id="fit-layer" hidden></div>
 
-  <header>
-    <h1>Генератор геометрии головы</h1>
-    <div class="header-buttons">
-      <button class="btn btn-warning" id="toggleDrawBtn">✏️ Рисовать</button>
-      <button class="btn btn-secondary" id="exportGeoBtn">Geo в консоль</button>
-      <button class="btn btn-success" id="downloadSvgBtn">Скачать SVG</button>
-    </div>
-  </header>
-
-  <div class="main-layout">
-    <div class="canvas-container" id="canvasContainer">
-      <svg id="mainSvg" width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
-        <image id="bgImage" href="" x="0" y="0" width="800" height="800" preserveAspectRatio="xMidYMid meet" style="display: none;" />
-        
-        <g id="headsLayer">
-          <g id="headGridLayer"></g>
-          <g id="headGroup"></g>
-          <g id="polylineLayer"></g>
-        </g>
-      </svg>
-    </div>
-
-    <div class="controls-panel" id="controlsPanel">
-      
-      <div class="panel-section">
-        <div class="panel-title">🖼️ Подложка (Референс)</div>
-        <input type="file" id="bgFileInput" accept="image/*">
-        
-        <div class="control-group">
-          <label>Прозрачность: <span class="value-display" id="val-bgOpacity">0.50</span></label>
-          <input type="range" id="bgOpacity" min="0" max="1" step="0.05" value="0.5">
-        </div>
-        <div class="control-group">
-          <label>Масштаб: <span class="value-display" id="val-bgScale">1.00</span></label>
-          <input type="range" id="bgScale" min="0.1" max="3.0" step="0.05" value="1.0">
-        </div>
-        <div class="control-group">
-          <label>Смещение X: <span class="value-display" id="val-bgX">0</span></label>
-          <input type="range" id="bgX" min="-400" max="400" step="5" value="0">
-        </div>
-        <div class="control-group">
-          <label>Смещение Y: <span class="value-display" id="val-bgY">0</span></label>
-          <input type="range" id="bgY" min="-400" max="400" step="5" value="0">
-        </div>
-        <button class="btn btn-secondary" id="clearBgBtn" style="width: 100%; margin-top: 0.5rem;">Удалить подложку</button>
+    <header class="title">
+      <h1>Голова Лумиса</h1>
+      <p>3D-помощник для рисования</p>
+    </header>
+    <ul class="hints">
+      <li><b>Драг</b><span>вращение</span></li>
+      <li><b>ПКМ / 2 пальца</b><span>сдвиг</span></li>
+      <li><b>Колесо / пинч</b><span>зум</span></li>
+    </ul>
+    
+    <div class="view-tools">
+      <div class="history">
+        <button class="btn btn-small" id="undo" type="button" title="Ctrl+Z" disabled>Отменить</button>
+        <button class="btn btn-small" id="reset-all" type="button">Сброс</button>
       </div>
+      <div class="angles" role="group" aria-label="Угол">
+        <span class="angles-label">Угол</span>
+        <div class="seg">
+          <button class="btn" type="button" data-angle="front">Анфас</button>
+          <button class="btn" type="button" data-angle="side" title="Повторное нажатие меняет сторону">Профиль</button>
+          <button class="btn" type="button" data-angle="oblique" title="Повторное нажатие меняет сторону">3/4</button>
+        </div>
+        <button class="btn" id="fit-start" type="button" aria-pressed="false" hidden>3 точки</button>
+      </div>
+    </div>
 
-      <div class="panel-section">
-        <div class="panel-title">🔄 Ракурс</div>
-        <div class="view-slider-container">
-          <div class="view-slider-labels">
-            <span id="lbl-view-0" onclick="setViewFromLabel(0)">Левый<br>профиль</span>
-            <span id="lbl-view-1" onclick="setViewFromLabel(1)">3/4<br>левый</span>
-            <span id="lbl-view-2" class="active" onclick="setViewFromLabel(2)">Анфас</span>
-            <span id="lbl-view-3" onclick="setViewFromLabel(3)">3/4<br>правый</span>
-            <span id="lbl-view-4" onclick="setViewFromLabel(4)">Правый<br>профиль</span>
+    <div class="fit-bar" id="fit-bar" role="status" hidden>
+      <span id="fit-msg"></span>
+      <button class="btn btn-small" id="fit-other" type="button" hidden>Другой ракурс</button>
+      <button class="btn btn-small" id="fit-done" type="button">Готово</button>
+    </div>
+    <div class="drop-cover" id="drop-cover" hidden><span>Перетащите изображение сюда</span></div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="Настройки">
+    <button class="sheet-handle" id="sheet-handle" type="button" aria-expanded="false">Настройки</button>
+    <div class="panel-body" id="panel-body">
+      
+      <section class="sec">
+        <h2 class="sec-h"><span>Пресеты</span></h2>
+        <div class="sec-body">
+          <div class="presets" id="presets"></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2 class="sec-h"><span>Подложка</span></h2>
+        <div class="sec-body">
+          <div class="tabs" role="tablist" id="underlay-tabs"></div>
+          <div class="underlay-file" id="underlay-file">
+            <button class="btn" id="underlay-pick" type="button">Выбрать</button>
+            <span class="file-name" id="underlay-name">Файл, drag&drop или Ctrl+V</span>
+            <button class="btn btn-icon" id="underlay-remove" type="button" aria-label="Убрать подложку" hidden>×</button>
+            <input type="file" id="underlay-input" accept="image/*" hidden>
           </div>
-          <input type="range" id="viewSlider" min="0" max="4" step="1" value="2">
+          <div class="sliders" id="underlay-sliders"></div>
         </div>
-      </div>
+      </section>
 
-      <div class="panel-section">
-        <div class="panel-title">✏️ Ломаная / Кривая</div>
-        
-        <div class="control-group row">
-          <input type="checkbox" id="drawModeToggle">
-          <label for="drawModeToggle" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Режим рисования</label>
+      <section class="sec">
+        <h2 class="sec-h"><span>Форма</span></h2>
+        <div class="sec-body">
+          <p class="note">Номера соответствуют линиям на голове. Двойной клик (или долгое нажатие) сбрасывает значение.</p>
+          <div class="sliders" id="shape-sliders"></div>
         </div>
-        
-        <div class="control-group row" style="margin-bottom: 1rem;">
-          <input type="checkbox" id="smoothToggle">
-          <label for="smoothToggle" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Сглаживать кривую (Безье)</label>
-        </div>
+      </section>
 
-        <div id="polylinePointsList" class="points-list">
-          <p style="color: #9ca3af; font-size: 0.8rem; text-align: center; margin: 1rem 0;">Точки не заданы.</p>
+      <section class="sec">
+        <h2 class="sec-h"><span>Отображение</span></h2>
+        <div class="sec-body">
+          <div class="sliders" id="display-sliders"></div>
+          <div class="toggles">
+            <button class="btn" id="toggle-sphere" type="button" aria-pressed="true">Показывать сферу</button>
+            <button class="btn" id="toggle-labels" type="button" aria-pressed="true">Показывать номера</button>
+          </div>
         </div>
-        
-        <div class="btn-row">
-          <button class="btn btn-secondary" id="clearPolylineBtn">Очистить</button>
-          <button class="btn btn-success" id="exportPolylineBtn">Экспорт JSON</button>
-        </div>
-      </div>
+      </section>
 
-      <div class="panel-section">
-        <div class="panel-title">⚙️ Параметры головы</div>
-        <div id="controlsList"></div>
-        <button class="btn btn-secondary" id="resetBtn" style="width: 100%;">Сбросить параметры</button>
-      </div>
-      
-      <div class="legend">
-        <div class="panel-title">📖 Индекс элементов</div>
-        <div class="legend-item"><div class="dot" style="background:#9aa0a6"></div> <b>L0–L5:</b> Направляющие пропорций</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Эллипс:</b> Черепная коробка</div>
-        <div class="legend-item"><div class="dot" style="background:#2563eb"></div> <b>Синие точки:</b> Прикрепление челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#dc2626"></div> <b>Красные точки:</b> Углы нижней челюсти</div>
-        <div class="legend-item"><div class="dot" style="background:#f59e0b"></div> <b>Оранжевые точки:</b> Ломаная/кривая</div>
+      <section class="sec">
+        <h2 class="sec-h"><span>Экспорт</span></h2>
+        <div class="sec-body">
+          <div class="saves">
+            <button class="btn btn-strong" id="save-png" type="button">PNG</button>
+            <button class="btn btn-strong" id="save-glb" type="button">3D (GLB)</button>
+          </div>
+          <p class="note" id="save-msg" role="status"></p>
+        </div>
+      </section>
+
+      <div class="panel-foot">
+        <button class="link-btn" id="about-open" type="button">О программе</button>
       </div>
     </div>
-  </div>
-
-  <!-- МОДУЛЬ HEAD.JS -->
-  <script>
-    (function () {
-      'use strict';
-      const NS = 'http://www.w3.org/2000/svg';
-
-      const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
-      const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
-
-      const DEFAULT_PARAMS = {
-        topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-        chinHeightShift: 0, chinWidth: 0.10,
-        jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
-      };
-
-      const params = { ...DEFAULT_PARAMS };
-      
-      const PROFILE_JAW_LEFT = [
-        { id: 'P0', x: 264, y: 368 }, 
-        { id: 'P1', x: 268, y: 407 },
-        { id: 'P2', x: 229, y: 423 }, 
-        { id: 'P3', x: 272, y: 517 }, 
-        { id: 'P4', x: 385, y: 490 },
-        { id: 'P5', x: 397, y: 443 }  
-      ];
-
-      const PROFILE_JAW_RIGHT_3_4 = [
-        { id: 'P0', x: 315, y: 427 }, 
-        { id: 'P1', x: 342, y: 463 },
-        { id: 'P2', x: 472, y: 498 }, 
-        { id: 'P3', x: 534, y: 420 },
-        { id: 'P4', x: 526, y: 380 }  
-      ];
-
-      const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
-        id: p.id,
-        x: 800 - p.x,
-        y: p.y
-      }));
-
-      let els = null;
-      let currentView = 'front';
-
-      function ensureDom() {
-        if (els) return els;
-        const headGroup = document.getElementById('headGroup');
-        const headsLayer = document.getElementById('headsLayer');
-        if (!headGroup || !headsLayer) return null;
-
-        let grid = document.getElementById('headGridLayer');
-        if (!grid) {
-          grid = document.createElementNS(NS, 'g');
-          grid.setAttribute('id', 'headGridLayer');
-          headsLayer.appendChild(grid);
-        }
-        
-        let polyLayer = document.getElementById('polylineLayer');
-        if (!polyLayer) {
-          polyLayer = document.createElementNS(NS, 'g');
-          polyLayer.setAttribute('id', 'polylineLayer');
-          headsLayer.appendChild(polyLayer);
-        }
-
-        els = { headGroup, headsLayer, grid, polyLayer };
-        return els;
-      }
-
-      function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
-
-      function svgEl(name, attrs) {
-        const node = document.createElementNS(NS, name);
-        if (attrs) for (const k in attrs) node.setAttribute(k, attrs[k]);
-        return node;
-      }
-
-      function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-      function computeHead(geo) {
-        const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
-
-        // 1. Ширина головы (widthMul) — работает в Анфасе и 3/4, не работает в Профиле
-        let effectiveWidthMul = params.widthMul;
-        if (currentView === 'left' || currentView === 'right') {
-          effectiveWidthMul = DEFAULT_PARAMS.widthMul; // Профиль — круг ровный
-        }
-
-        // 2. Вершина головы (topShift) — работает везде
-        let l0 = topY + L0_BASE * headH + params.topShift * headH;
-        
-        // 3. Затылок головы (bottomShift) — работает в Профиле и 3/4, не работает в Анфасе
-        let effectiveBottomShift = params.bottomShift;
-        if (currentView === 'front') {
-          effectiveBottomShift = DEFAULT_PARAMS.bottomShift; // Анфас — L3 не сдвигается
-        }
-        let l3 = topY + L3_BASE * headH + effectiveBottomShift * headH;
-
-        if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
-          const mid = (l0 + l3) / 2;
-          l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
-          l3 = mid + (MIN_GAP_L0_L3 * headH) / 2;
-        }
-
-        const cy = (l0 + l3) / 2;
-        const ry = ((l3 - l0) / 2) * params.radiusMul;
-        const rx = ry * effectiveWidthMul;
-
-        let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
-        const l4Min = l3 + MIN_GAP_L3_L4 * headH;
-        const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
-        if (l4 < l4Min) l4 = l4Min;
-        if (l4 > l4Max) l4 = l4Max;
-        if (l4Min > l4Max) l4 = Math.max(l4Min, (l3 + bottomY) / 2);
-
-        let chinHalf = (params.chinWidth * headH) / 2;
-        const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
-        if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
-
-        const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
-        
-        // В АНФАСЕ ползунок jawAttach не влияет ни на что
-        const isFront = currentView === 'front';
-        const effectiveJawAttach = isFront ? DEFAULT_PARAMS.jawAttach : params.jawAttach;
-        const effectiveJawAngleWidth = isFront ? DEFAULT_PARAMS.jawAngleWidth : params.jawAngleWidth;
-        
-        const attachRatio = clamp(effectiveJawAttach, -0.98, 0.98);
-        const baseTheta = Math.asin(attachRatio);
-        const angleDX = effectiveJawAngleWidth * rx;
-        const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
-        const jawLen = Math.min(params.jawLength, maxJawLen);
-        const jawDY = jawLen * headH;
-
-        function getJawSide(sign) {
-          const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
-          const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
-          const attachY = cy + ry * Math.sin(theta);
-          
-          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
-          const angleY = attachY + jawDY;
-          
-          return {
-            attach: { x: attachX, y: attachY },
-            angle: { x: angleX, y: angleY },
-            chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 },
-          };
-        }
-
-        const right = getJawSide(1), left = getJawSide(-1);
-        return {
-          headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry,
-          chinY: l4, chinLeftX, chinRightX,
-          jaw: { attachRight: right.attach, attachLeft: left.attach, angleRight: right.angle, angleLeft: left.angle, chinRight: right.chin, chinLeft: left.chin },
-        };
-      }
-
-      function applyParamsToPoint(p, h, type) {
-        let newX = p.x;
-        let newY = p.y;
-
-        const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
-        const dyHeight = (params.chinHeightShift - DEFAULT_PARAMS.chinHeightShift) * 300;
-        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200; 
-        const dxAngle = (params.jawAngleWidth - DEFAULT_PARAMS.jawAngleWidth) * 200;
-
-        if (type === '3/4') {
-          if (p.id === 'P2') { 
-            newY += dyHeight;
-            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
-            newX += dxAttach; 
-          }
-        } else if (type === 'profile') {
-          if (p.id === 'P3') { 
-            newY += dyHeight;
-            newX += dxAttach; 
-            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
-          }
-          if (p.id === 'P2') { 
-            newX += dxAngle;
-          }
-        }
-
-        return { ...p, x: newX, y: newY };
-      }
-
-      function getProfilePoints(h) {
-        const isRight = currentView === 'right';
-        const centerX = 400; 
-
-        return PROFILE_JAW_LEFT.map(p => {
-          let targetX = p.x;
-          if (isRight) targetX = centerX + (centerX - p.x);
-
-          let modified = applyParamsToPoint({ id: p.id, x: targetX, y: p.y }, h, 'profile');
-
-          if (p.id === 'P0' || p.id === 'P5') {
-            const dx = modified.x - h.cx;
-            const dy = modified.y - h.cy;
-            const angle = Math.atan2(dy / h.ry, dx / h.rx);
-            return {
-              id: p.id,
-              x: h.cx + h.rx * Math.cos(angle),
-              y: h.cy + h.ry * Math.sin(angle)
-            };
-          }
-          return modified;
-        });
-      }
-
-      function getRight3QuarterPoints(h) {
-        return PROFILE_JAW_RIGHT_3_4.map(p => {
-          let modified = applyParamsToPoint(p, h, '3/4');
-
-          if (p.id === 'P0' || p.id === 'P4') {
-            const dx = modified.x - h.cx;
-            const dy = modified.y - h.cy;
-            const angle = Math.atan2(dy / h.ry, dx / h.rx);
-            return {
-              id: p.id,
-              x: h.cx + h.rx * Math.cos(angle),
-              y: h.cy + h.ry * Math.sin(angle)
-            };
-          }
-          return modified;
-        });
-      }
-
-      function getLeft3QuarterPoints(h) {
-        return PROFILE_JAW_LEFT_3_4.map(p => {
-          let modified = applyParamsToPoint(p, h, '3/4');
-
-          if (p.id === 'P0' || p.id === 'P4') {
-            const dx = modified.x - h.cx;
-            const dy = modified.y - h.cy;
-            const angle = Math.atan2(dy / h.ry, dx / h.rx);
-            return {
-              id: p.id,
-              x: h.cx + h.rx * Math.cos(angle),
-              y: h.cy + h.ry * Math.sin(angle)
-            };
-          }
-          return modified;
-        });
-      }
-
-      function drawHybridCurve(headGroup, pts) {
-        const p0 = pts[0];
-        const p1 = pts[1];
-        const p2 = pts[2];
-        const p3 = pts[3];
-        const p4 = pts[4];
-
-        const cp1x = p1.x + (p2.x - p0.x) / 6;
-        const cp1y = p1.y + (p2.y - p0.y) / 6;
-        const cp2x = p2.x - (p3.x - p1.x) / 6;
-        const cp2y = p2.y - (p3.y - p1.y) / 6;
-
-        const cp3x = p2.x + (p3.x - p1.x) / 6;
-        const cp3y = p2.y + (p3.y - p1.y) / 6;
-        const cp4x = p3.x - (p4.x - p2.x) / 6;
-        const cp4y = p3.y - (p4.y - p2.y) / 6;
-
-        const d = `M ${p0.x} ${p0.y} ` +
-                  `L ${p1.x} ${p1.y} ` + 
-                  `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
-                  `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
-                  `L ${p4.x} ${p4.y}`;
-
-        headGroup.appendChild(svgEl('path', {
-          d: d,
-          fill: 'none',
-          stroke: '#1f2937',
-          'stroke-width': 3,
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round'
-        }));
-      }
-
-      function drawGrid(h) {
-        const { grid } = els; clear(grid);
-        const lineX1 = h.cx - h.headH * 0.75, lineX2 = h.cx + h.headH * 0.75;
-        const lines = [
-          { y: h.l0, label: 'L0' }, { y: h.l0 + (h.l3 - h.l0) / 3, label: 'L1' },
-          { y: h.l0 + (2 * (h.l3 - h.l0)) / 3, label: 'L2' }, { y: h.l3, label: 'L3' },
-          { y: h.l4, label: 'L4' }, { y: h.topY + L5_BASE * h.headH, label: 'L5' },
-        ];
-
-        for (const { y, label } of lines) {
-          grid.appendChild(svgEl('line', { x1: lineX1, x2: lineX2, y1: y, y2: y, stroke: '#9aa0a6', 'stroke-width': 2, 'stroke-dasharray': '8 8' }));
-          const t = svgEl('text', { x: lineX1 - 12, y: y + 8, 'text-anchor': 'end', 'font-size': 24, 'font-family': 'system-ui, sans-serif', fill: '#6b7280' });
-          t.textContent = label;
-          grid.appendChild(t);
-        }
-
-        grid.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
-
-        let pts = [];
-        if (currentView === 'front') {
-          const mR = h.headH * 0.012;
-          const points = [
-            { p: h.jaw.attachRight, color: '#2563eb' }, { p: h.jaw.attachLeft, color: '#2563eb' },
-            { p: h.jaw.angleRight, color: '#dc2626' }, { p: h.jaw.angleLeft, color: '#dc2626' },
-          ];
-          for (const { p, color } of points) {
-            grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: color, opacity: 0.85 }));
-            grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
-          }
-        } else if (currentView === 'left' || currentView === 'right') {
-          pts = getProfilePoints(h);
-        } else if (currentView === 'threeQuarterRight') {
-          pts = getRight3QuarterPoints(h);
-        } else if (currentView === 'threeQuarterLeft') {
-          pts = getLeft3QuarterPoints(h);
-        }
-
-        if (pts.length > 0) {
-          pts.forEach(pt => {
-            grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
-            const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
-            t.textContent = pt.id;
-            grid.appendChild(t);
-          });
-        }
-      }
-
-      function drawHead(h) {
-        const { headGroup } = els; clear(headGroup);
-
-        headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
-
-        if (currentView === 'front') {
-          headGroup.appendChild(svgEl('line', { x1: h.chinLeftX, y1: h.chinY, x2: h.chinRightX, y2: h.chinY, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
-          const r = h.jaw;
-          headGroup.appendChild(svgEl('polyline', { points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-          headGroup.appendChild(svgEl('polyline', { points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-        } 
-        else if (currentView === 'left' || currentView === 'right') {
-          const profilePts = getProfilePoints(h);
-          if (profilePts.length > 0) {
-            const pointsStr = profilePts.map(p => `${p.x},${p.y}`).join(' ');
-            headGroup.appendChild(svgEl('polyline', {
-              points: pointsStr,
-              fill: 'none',
-              stroke: '#1f2937',
-              'stroke-width': 3,
-              'stroke-linejoin': 'round'
-            }));
-          }
-        }
-        else if (currentView === 'threeQuarterRight') {
-          const pts = getRight3QuarterPoints(h);
-          if (pts.length > 0) drawHybridCurve(headGroup, pts);
-        }
-        else if (currentView === 'threeQuarterLeft') {
-          const pts = getLeft3QuarterPoints(h);
-          if (pts.length > 0) drawHybridCurve(headGroup, pts);
-        }
-      }
-
-      function update(geo) {
-        if (!ensureDom()) return;
-        if (!geo || !Number.isFinite(geo.headHeight) || !Number.isFinite(geo.centerX)) return;
-        const h = computeHead(geo);
-        if (window.Head) window.Head.lastGeometry = h;
-        drawGrid(h);
-        drawHead(h);
-      }
-
-      function getParams() { return { ...params }; }
-      function setParams(patch) {
-        if (!patch) return;
-        for (const k in params) if (typeof patch[k] === 'number' && isFinite(patch[k])) params[k] = patch[k];
-      }
-      function resetParams() { Object.assign(params, DEFAULT_PARAMS); currentView = 'front'; }
-
-      function applyPreset(presetName) {
-        currentView = presetName;
-      }
-
-      window.Head = { update, getParams, setParams, resetParams, applyPreset, DEFAULT_PARAMS, lastGeometry: null };
-    })();
-  </script>
-
-  <!-- МОДУЛЬ РЕДАКТОРА ЛОМАНОЙ/КРИВОЙ -->
-  <script>
-    (function() {
-      'use strict';
-      const NS = 'http://www.w3.org/2000/svg';
-
-      const PolylineEditor = {
-        points: [],
-        isDrawing: false,
-        isSmooth: false,
-
-        addPoint(x, y) {
-          this.points.push({ x: Math.round(x), y: Math.round(y) });
-          this.render();
-        },
-
-        removePoint(index) {
-          this.points.splice(index, 1);
-          this.render();
-        },
-
-        clear() {
-          this.points = [];
-          this.render();
-        },
-
-        buildSmoothPath(points) {
-          if (points.length < 2) return '';
-          let d = `M ${points[0].x} ${points[0].y}`;
-          for (let i = 0; i < points.length - 1; i++) {
-            const p0 = points[i > 0 ? i - 1 : i];
-            const p1 = points[i];
-            const p2 = points[i + 1];
-            const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
-            
-            const cp1x = p1.x + (p2.x - p0.x) / 6;
-            const cp1y = p1.y + (p2.y - p0.y) / 6;
-            const cp2x = p2.x - (p3.x - p1.x) / 6;
-            const cp2y = p2.y - (p3.y - p1.y) / 6;
-            
-            d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
-          }
-          return d;
-        },
-
-        render() {
-          const layer = document.getElementById('polylineLayer');
-          if (!layer) return;
-          layer.innerHTML = '';
-          
-          if (this.points.length === 0) {
-            this.renderUIList();
-            return;
-          }
-
-          if (this.isSmooth && this.points.length >= 2) {
-            const pathData = this.buildSmoothPath(this.points);
-            const path = document.createElementNS(NS, 'path');
-            path.setAttribute('d', pathData);
-            path.setAttribute('fill', 'none');
-            path.setAttribute('stroke', '#f59e0b');
-            path.setAttribute('stroke-width', '3');
-            path.setAttribute('stroke-linecap', 'round');
-            path.setAttribute('stroke-linejoin', 'round');
-            layer.appendChild(path);
-          } else {
-            const pointsStr = this.points.map(p => `${p.x},${p.y}`).join(' ');
-            const poly = document.createElementNS(NS, 'polyline');
-            poly.setAttribute('points', pointsStr);
-            poly.setAttribute('fill', 'none');
-            poly.setAttribute('stroke', '#f59e0b');
-            poly.setAttribute('stroke-width', '3');
-            poly.setAttribute('stroke-linejoin', 'round');
-            layer.appendChild(poly);
-          }
-
-          this.points.forEach((p, i) => {
-            const circle = document.createElementNS(NS, 'circle');
-            circle.setAttribute('cx', p.x);
-            circle.setAttribute('cy', p.y);
-            circle.setAttribute('r', '6');
-            circle.setAttribute('fill', '#f59e0b');
-            circle.setAttribute('stroke', '#ffffff');
-            circle.setAttribute('stroke-width', '2');
-            circle.style.pointerEvents = 'none';
-            layer.appendChild(circle);
-
-            const text = document.createElementNS(NS, 'text');
-            text.setAttribute('x', p.x + 10);
-            text.setAttribute('y', p.y - 10);
-            text.setAttribute('font-size', '14');
-            text.setAttribute('fill', '#dc2626');
-            text.setAttribute('font-family', 'monospace');
-            text.setAttribute('font-weight', 'bold');
-            text.style.pointerEvents = 'none';
-            text.textContent = `P${i}`;
-            layer.appendChild(text);
-          });
-
-          this.renderUIList();
-        },
-
-        renderUIList() {
-          const container = document.getElementById('polylinePointsList');
-          if (!container) return;
-          container.innerHTML = '';
-
-          if (this.points.length === 0) {
-            container.innerHTML = '<p style="color: #9ca3af; font-size: 0.8rem; text-align: center; margin: 1rem 0;">Точки не заданы. Включите режим рисования и кликайте по холсту.</p>';
-            return;
-          }
-
-          this.points.forEach((pt, i) => {
-            const div = document.createElement('div');
-            div.className = 'point-item';
-            
-            const info = document.createElement('div');
-            info.innerHTML = `<b style="color:#dc2626">P${i}</b> &nbsp; X: ${pt.x}, Y: ${pt.y}`;
-            
-            const delBtn = document.createElement('button');
-            delBtn.className = 'del-btn';
-            delBtn.textContent = '×';
-            delBtn.title = 'Удалить точку';
-            delBtn.onclick = () => {
-              this.removePoint(i);
-            };
-
-            div.appendChild(info);
-            div.appendChild(delBtn);
-            container.appendChild(div);
-          });
-        }
-      };
-
-      window.PolylineEditor = PolylineEditor;
-    })();
-  </script>
-
-  <!-- СКРИПТ УПРАВЛЕНИЯ ИНТЕРФЕЙСОМ -->
-  <script>
-    const baseGeometry = { centerX: 400, topY: 150, headHeight: 500 };
-    const inputRefs = {};
-
-    function render() {
-      if (window.Head) window.Head.update(baseGeometry);
+    <div class="scrollbar" id="panel-scrollbar" aria-hidden="true"><div class="scrollbar-thumb"></div></div>
+  </aside>
+</div>
+
+<dialog class="about" id="about" aria-labelledby="about-title">
+  <h2 id="about-title">Голова Лумиса (3D)</h2>
+  <section>
+    <h3>Работает автономно</h3>
+    <p>Инструмент работает прямо в браузере. Загруженные изображения и настройки не отправляются на сервер и сохраняются только на этом устройстве.</p>
+  </section>
+  <section>
+    <h3>Использование данных</h3>
+    <p>Вы можете свободно использовать экспортированные PNG и 3D-файлы, в том числе в коммерческих целях. Указывать авторство не требуется.</p>
+  </section>
+  <section>
+    <h3>Отказ от ответственности</h3>
+    <p>Инструмент является вспомогательным средством на основе метода Лумиса и не гарантирует анатомическую точность. Автор не несет ответственности за любой ущерб, связанный с использованием инструмента.</p>
+  </section>
+  <section>
+    <h3>Используемые библиотеки</h3>
+    <p>3D: three.js (MIT License) / Шрифты: Mochiy Pop One, Zen Maru Gothic, Jua (SIL Open Font License)</p>
+  </section>
+  <form method="dialog" class="about-close"><button class="btn">Закрыть</button></form>
+</dialog>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+/* ==================================================================
+ * 1. ЯДРО (loomis.js)
+ * ================================================================== */
+const SHAPE_PARAMS = [
+  { key: 'cut',        label: 'Ширина головы',           min: 0.4,  max: 0.95, step: 0.01, def: 0.73 },
+  { key: 'top',        label: 'Высота макушки',          min: 0.8,  max: 1.4,  step: 0.01, def: 1 },
+  { key: 'back',       label: 'Выступ затылка',          min: 0.8,  max: 1.4,  step: 0.01, def: 1 },
+  { key: 'r0',         label: '③ Размер круга',          min: 0.3,  max: 0.95, step: 0.01, def: 0.68 },
+  { key: 'eye',        label: '② Уровень глаз',          min: -0.9, max: 0.9,  step: 0.01, def: 0 },
+  { key: 'forehead',   label: '④ Линия волос',           min: 0.3,  max: 1.4,  step: 0.01, def: 1 },
+  { key: 'jaw_start',  label: 'Ⓐ Начало челюсти',        min: -60,  max: 60,   step: 1,    def: 0,  unit: '°' },
+  { key: 'jaw_len',    label: '⑦ Длина челюсти',         min: 0,    max: 1.2,  step: 0.01, def: 0.4 },
+  { key: 'jaw_tilt',   label: '⑦ Наклон челюсти',        min: -40,  max: 70,   step: 1,    def: 10, unit: '°' },
+  { key: 'jaw_x',      label: 'Ⓑ Ширина скулы',          min: 0.2,  max: 0.95, step: 0.01, def: 0.62 },
+  { key: 'chin_len',   label: 'Ⓒ Высота подбородка',     min: 0.5,  max: 1.5,  step: 0.01, def: 1 },
+  { key: 'chin_front', label: 'Ⓒ Выступ подбородка',     min: 0.4,  max: 1.4,  step: 0.01, def: 0.85 },
+  { key: 'chin_w',     label: 'Ⓒ Ширина подбородка',     min: 0.03, max: 0.6,  step: 0.01, def: 0.22 },
+  { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0,    max: 1,    step: 0.01, def: 0.5 },
+];
+const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
+const RED = 'red', BLUE = 'blue';
+const CORNER = 0.05, EYE_X = 0.6, MAX_Z = 0.98, LOOP_SEGMENTS = 128;
+
+function defaultShape() { const s = {}; for (const p of SHAPE_PARAMS) s[p.key] = p.def; return s; }
+function clampShape(input) {
+  const s = {};
+  for (const p of SHAPE_PARAMS) {
+    const v = Number(input?.[p.key]);
+    s[p.key] = Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
+  }
+  return s;
+}
+const rad = (d) => (d * Math.PI) / 180;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const mirror = (a) => [-a[0], a[1], a[2]];
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function makeBall({ cut, r0, top = 1, back = 1 }) {
+  const width = cut / Math.sqrt(1 - r0 * r0);
+  const sy = (y) => (y > 0 ? back : 1);
+  const sz = (z) => (z > 0 ? top : 1);
+  return {
+    width, cut, r0, top, back, sy, sz,
+    stretch: (x, y, z) => [x, y * sy(y), z * sz(z)],
+    normal: (x, y, z) => norm([x / (width * width), y / (sy(y) ** 2), z / (sz(z) ** 2)]),
+  };
+}
+
+function rounded(items, radius) {
+  const pts0 = [];
+  for (const it of items) if (!pts0.length || len(sub(it.p, pts0[pts0.length - 1].p)) > 1e-6) pts0.push(it);
+  if (pts0.length < 3) return { pts: pts0.map((it) => it.p), corners: [] };
+  const out = [pts0[0].p]; const corners = [];
+  for (let i = 1; i < pts0.length - 1; i++) {
+    const P = pts0[i - 1].p, V = pts0[i].p, N = pts0[i + 1].p;
+    const kk = pts0[i].k ?? 0;
+    const d1 = sub(V, P), d2 = sub(N, V);
+    const L1 = len(d1), L2 = len(d2), u1 = norm(d1), u2 = norm(d2);
+    const cos = Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1] + u1[2] * u2[2]));
+    const turn = Math.acos(cos);
+    if (turn < 1e-3) { out.push(V); corners.push({ v: V, p: V }); continue; }
+    const base = radius * Math.tan(Math.min(turn, Math.PI * 0.95) / 2);
+    const t1 = Math.min(Math.max(base, kk * 0.5 * L1), L1 * 0.5);
+    const t2 = Math.min(Math.max(base, kk * 0.5 * L2), L2 * 0.5);
+    const T1 = [V[0] - u1[0] * t1, V[1] - u1[1] * t1, V[2] - u1[2] * t1];
+    const T2 = [V[0] + u2[0] * t2, V[1] + u2[1] * t2, V[2] + u2[2] * t2];
+    const STEPS = 2 * (3 + Math.round(kk * 9));
+    for (let j = 0; j <= STEPS; j++) {
+      const s = j / STEPS, a = (1 - s) * (1 - s), b = 2 * s * (1 - s), c = s * s;
+      out.push([a * T1[0] + b * V[0] + c * T2[0], a * T1[1] + b * V[1] + c * T2[1], a * T1[2] + b * V[2] + c * T2[2]]);
     }
+    corners.push({ v: V, p: [0.25 * T1[0] + 0.5 * V[0] + 0.25 * T2[0], 0.25 * T1[1] + 0.5 * V[1] + 0.25 * T2[1], 0.25 * T1[2] + 0.5 * V[2] + 0.25 * T2[2]] });
+  }
+  out.push(pts0[pts0.length - 1].p);
+  return { pts: out, corners };
+}
 
-    function createControls() {
-      const container = document.getElementById('controlsList');
-      const params = window.Head.getParams();
-      for (const [key, defaultValue] of Object.entries(params)) {
-        const group = document.createElement('div');
-        group.className = 'control-group';
-        const label = document.createElement('label');
-        let displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-        
-        if (key === 'chinHeightShift') displayName = 'Высота подбородка';
-        if (key === 'chinWidth') displayName = 'Ширина подбородка';
-        if (key === 'jawAttach') displayName = 'Подбородок вперед/назад';
-        if (key === 'jawAngleWidth') displayName = 'Нос вперед/назад';
-        if (key === 'widthMul') displayName = 'Ширина Головы';
-        if (key === 'topShift') displayName = 'Вершина Головы';
-        if (key === 'bottomShift') displayName = 'Затылок Головы';
+function buildHead(input, lift = 0) {
+  const s = clampShape(input);
+  const ball = makeBall(s);
+  const { width, cut, r0, stretch, normal } = ball;
+  const zEye = s.eye * r0;
+  const zHair = Math.min(s.forehead * r0, MAX_Z * s.top);
+  const zNose = -r0;
+  const zChin = -r0 - r0 * s.chin_len;
+  const xPlane = cut + lift;
 
-        label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
-        const input = document.createElement('input');
-        input.type = 'range';
-        if (key.includes('Mul')) { input.min = 0.1; input.max = 2.0; input.step = 0.01; } 
-        else if (key.includes('Width') || key.includes('Length') || key.includes('Height')) { input.min = 0.0; input.max = 1.0; input.step = 0.01; } 
-        else { input.min = -1.0; input.max = 1.0; input.step = 0.01; }
-        input.value = defaultValue;
-        inputRefs[key] = input;
-        input.addEventListener('input', (e) => {
-          const newVal = parseFloat(e.target.value);
-          document.getElementById(`val-${key}`).textContent = newVal.toFixed(2);
-          window.Head.setParams({ [key]: newVal });
-          render();
-        });
-        group.appendChild(label);
-        group.appendChild(input);
-        container.appendChild(group);
-      }
+  const surf = (p) => { const n = normal(...p); return [p[0] + n[0] * lift, p[1] + n[1] * lift, p[2] + n[2] * lift]; };
+  const rim = (t, x = xPlane) => { const [, y, z] = stretch(0, r0 * Math.cos(t), r0 * Math.sin(t)); return [x, y, z]; };
+
+  const lines = []; const labels = {};
+  const add = (id, color, pts, closed = false) => lines.push({ id, color, closed, pts });
+
+  const ring = (z) => {
+    const zu = z / ball.sz(z);
+    const rho = Math.sqrt(Math.max(0, 1 - zu * zu));
+    const half = width * rho;
+    const at = (t) => surf(stretch(half * Math.cos(t), rho * Math.sin(t), zu));
+    if (half <= cut * (1 + 1e-6)) {
+      const pts = [];
+      for (let i = 0; i < LOOP_SEGMENTS; i++) pts.push(at((i / LOOP_SEGMENTS) * Math.PI * 2));
+      return [{ pts, closed: true }];
     }
-
-    const bgState = { src: null, opacity: 0.5, scale: 1.0, x: 0, y: 0 };
-    const bgImageEl = document.getElementById('bgImage');
-    const bgFileInput = document.getElementById('bgFileInput');
-    
-    function updateBgTransform() {
-      if (!bgState.src) {
-        bgImageEl.style.display = 'none';
-        return;
-      }
-      bgImageEl.style.display = 'block';
-      bgImageEl.setAttribute('opacity', bgState.opacity);
-      bgImageEl.setAttribute('transform', `translate(${bgState.x}, ${bgState.y}) scale(${bgState.scale})`);
-    }
-
-    bgFileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        bgState.src = event.target.result;
-        bgImageEl.setAttribute('href', bgState.src);
-        updateBgTransform();
-      };
-      reader.readAsDataURL(file);
-    });
-
-    ['bgOpacity', 'bgScale', 'bgX', 'bgY'].forEach(id => {
-      const el = document.getElementById(id);
-      const key = id.replace('bg', '').toLowerCase();
-      el.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value);
-        bgState[key] = val;
-        document.getElementById(`val-${id}`).textContent = val.toFixed(2);
-        updateBgTransform();
-      });
-    });
-
-    document.getElementById('clearBgBtn').addEventListener('click', () => {
-      bgState.src = null;
-      bgImageEl.setAttribute('href', '');
-      bgFileInput.value = '';
-      updateBgTransform();
-    });
-
-    const viewSlider = document.getElementById('viewSlider');
-    const labels = [
-      document.getElementById('lbl-view-0'),
-      document.getElementById('lbl-view-1'),
-      document.getElementById('lbl-view-2'),
-      document.getElementById('lbl-view-3'),
-      document.getElementById('lbl-view-4')
-    ];
-
-    function updateViewUI(val) {
-      labels.forEach((lbl, i) => {
-        lbl.classList.toggle('active', i === val);
-      });
-
-      const presetMap = ['left', 'threeQuarterLeft', 'front', 'threeQuarterRight', 'right'];
-      const viewName = presetMap[val];
-      window.Head.applyPreset(viewName);
-      
-      const newParams = window.Head.getParams();
-      for (const [key, value] of Object.entries(newParams)) {
-        if (inputRefs[key]) {
-          inputRefs[key].value = value;
-          document.getElementById(`val-${key}`).textContent = value.toFixed(2);
-        }
-      }
-      render();
-    }
-
-    viewSlider.addEventListener('input', (e) => {
-      updateViewUI(parseInt(e.target.value, 10));
-    });
-
-    window.setViewFromLabel = function(val) {
-      viewSlider.value = val;
-      updateViewUI(val);
+    const t0 = Math.acos(cut / half);
+    const arc = (a, b) => {
+      const n = Math.max(8, Math.round((LOOP_SEGMENTS * (b - a)) / (Math.PI * 2)));
+      const pts = [];
+      for (let i = 0; i <= n; i++) pts.push(at(a + ((b - a) * i) / n));
+      return { pts, closed: false };
     };
+    return [arc(-Math.PI + t0, -t0), arc(t0, Math.PI - t0)];
+  };
 
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
-      createControls();
-      updateViewUI(2);
-
-      document.getElementById('resetBtn').addEventListener('click', () => {
-        viewSlider.value = 2;
-        window.Head.resetParams();
-        updateViewUI(2);
-      });
-
-      document.getElementById('exportGeoBtn').addEventListener('click', () => {
-        const geo = window.Head.lastGeometry;
-        console.log('Экспорт lastGeometry:', JSON.parse(JSON.stringify(geo)));
-        alert('Данные геометрии выведены в консоль разработчика (F12)');
-      });
-
-      document.getElementById('downloadSvgBtn').addEventListener('click', () => {
-        const svg = document.getElementById('mainSvg');
-        const serializer = new XMLSerializer();
-        let source = serializer.serializeToString(svg);
-        if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
-          source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
-        }
-        source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
-        const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "head_geometry.svg";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      });
-    });
-    
-    const canvasContainer = document.getElementById('canvasContainer');
-    const mainSvg = document.getElementById('mainSvg');
-    const toggleDrawBtn = document.getElementById('toggleDrawBtn');
-    const drawModeToggle = document.getElementById('drawModeToggle');
-    const smoothToggle = document.getElementById('smoothToggle');
-
-    function setDrawingMode(active) {
-      PolylineEditor.isDrawing = active;
-      drawModeToggle.checked = active;
-      if (active) {
-        toggleDrawBtn.classList.add('active');
-        toggleDrawBtn.textContent = '❌ Выйти из рисования';
-        canvasContainer.classList.add('drawing-mode');
-      } else {
-        toggleDrawBtn.classList.remove('active');
-        toggleDrawBtn.textContent = '✏️ Рисовать';
-        canvasContainer.classList.remove('drawing-mode');
+  const ringLabels = (parts) => {
+    const out = [];
+    for (const part of parts) {
+      const fr = part.closed ? [0.125, 0.375, 0.625, 0.875] : [0.28, 0.72];
+      const last = part.pts.length - 1;
+      for (const f of fr) {
+        const i = Math.round(f * last);
+        const p = part.pts[i];
+        out.push({ p, n: normal(...p), t: sub(part.pts[Math.min(last, i + 1)], part.pts[Math.max(0, i - 1)]) });
       }
     }
+    return out;
+  };
 
-    toggleDrawBtn.addEventListener('click', () => {
-      setDrawingMode(!PolylineEditor.isDrawing);
+  {
+    const pts = [];
+    for (let i = 0; i < LOOP_SEGMENTS; i++) {
+      const t = (i / LOOP_SEGMENTS) * Math.PI * 2;
+      pts.push(surf(stretch(0, Math.cos(t), Math.sin(t))));
+    }
+    add('1', RED, pts, true);
+    labels['1'] = [22.5, 67.5, 112.5, 157.5].map((d) => {
+      const t = rad(d);
+      const p = surf(stretch(0, Math.cos(t), Math.sin(t)));
+      return { p, n: normal(...p), t: stretch(0, -Math.sin(t), Math.cos(t)) };
     });
+  }
 
-    drawModeToggle.addEventListener('change', (e) => {
-      setDrawingMode(e.target.checked);
+  for (const [id, color, z] of [['2', RED, zEye], ['4', BLUE, zHair], ['5', BLUE, zNose]]) {
+    const parts = ring(z);
+    for (const part of parts) add(id, color, part.pts, part.closed);
+    labels[id] = ringLabels(parts);
+  }
+
+  labels['3'] = [];
+  for (const sx of [1, -1]) {
+    const x = sx * xPlane;
+    const circle = [];
+    for (let i = 0; i < LOOP_SEGMENTS; i++) circle.push(rim((i / LOOP_SEGMENTS) * Math.PI * 2, x));
+    add('3', RED, circle, true);
+    add('3', RED, [rim(Math.PI / 2, x), rim(-Math.PI / 2, x)]);
+    add('3', RED, [rim(Math.PI, x), rim(0, x)]);
+    labels['3'].push({ p: rim(Math.PI / 4, x), n: [sx, 0, 0], t: [0, -1, 1] });
+  }
+
+  const A = rim(rad(-90 - s.jaw_start));
+  const tilt = rad(s.jaw_tilt);
+  const B = [s.jaw_x, A[1] - s.jaw_len * Math.sin(tilt), A[2] - s.jaw_len * Math.cos(tilt)];
+  const Cf = [s.chin_w, -s.chin_front, zChin];
+
+  const k = s.chin_round;
+  const jaw = rounded([
+    { p: A }, { p: B, k: 0 }, { p: Cf, k },
+    { p: mirror(Cf), k }, { p: mirror(B), k: 0 }, { p: mirror(A) },
+  ], CORNER);
+  add('7', BLUE, jaw.pts);
+  const cornerOf = (v) => jaw.corners.find((c) => c.v === v)?.p ?? v;
+  const CfR = cornerOf(Cf);
+  const CfL = mirror(CfR);
+
+  const zEyeU = zEye / ball.sz(zEye);
+  const eyeEdge = [xPlane, -Math.sqrt(Math.max(0, r0 * r0 - zEyeU * zEyeU)), zEye];
+  add('8', BLUE, [CfR, eyeEdge]);
+  add('8', BLUE, [CfL, mirror(eyeEdge)]);
+
+  const front = surf(stretch(0, -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU)), zEyeU));
+  const chinMid = [0, -s.chin_front, zChin];
+  add('6', RED, [front, chinMid]);
+
+  const out = (p) => norm(p);
+  const BR = cornerOf(B);
+  const jawMid = lerp(BR, CfR, 0.5);
+  const jawDir = sub(CfR, BR);
+  const cheek = lerp(CfR, eyeEdge, 0.5);
+  const cheekDir = sub(eyeEdge, CfR);
+  labels['6'] = [{ p: lerp(front, chinMid, 0.8), n: [0, -1, 0], t: sub(chinMid, front) }];
+  labels['7'] = [{ p: jawMid, n: out(jawMid), t: jawDir }, { p: mirror(jawMid), n: out(mirror(jawMid)), t: mirror(jawDir) }];
+  labels['8'] = [{ p: cheek, n: out(cheek), t: cheekDir }, { p: mirror(cheek), n: out(mirror(cheek)), t: mirror(cheekDir) }];
+  labels['A'] = [{ p: A, n: norm([1, 0, -0.4]) }, { p: mirror(A), n: norm([-1, 0, -0.4]) }];
+  labels['B'] = [{ p: BR, n: out(BR) }, { p: mirror(BR), n: out(mirror(BR)) }];
+  labels['C'] = [{ p: chinMid, n: norm([0, -1, -1]) }];
+
+  const eyeX = EYE_X * cut;
+  const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
+  const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
+
+  return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
+}
+
+/* ==================================================================
+ * 2. ПРЕСЕТЫ (presets.js)
+ * ================================================================== */
+const PRESETS = [
+  { id: 'standard', label: 'Стандарт',  values: { r0: 0.68, eye: 0.0,   jaw_len: 0.40, jaw_x: 0.62, chin_len: 1.0,  chin_w: 0.22 } },
+  { id: 'youth',    label: 'Юноша',     values: { r0: 0.70, eye: -0.1,  jaw_len: 0.45, jaw_x: 0.60, chin_len: 1.05, chin_w: 0.18 } },
+  { id: 'girl',     label: 'Девушка',   values: { r0: 0.64, eye: -0.35, jaw_len: 0.30, jaw_x: 0.55, chin_len: 0.85, chin_w: 0.16 } },
+  { id: 'child',    label: 'Ребёнок',   values: { r0: 0.58, eye: -0.6,  jaw_len: 0.20, jaw_x: 0.60, chin_len: 0.65, chin_w: 0.25 } },
+];
+function presetShape(id) {
+  const p = PRESETS.find((x) => x.id === id) ?? PRESETS[0];
+  return { ...defaultShape(), ...p.values };
+}
+
+/* ==================================================================
+ * 3. THREE.JS РЕНДЕР (scene.js + export.js)
+ * ================================================================== */
+const COLORS = { red: '#f03e6e', blue: '#3b7cff', gray: '#d4ccdc' };
+function readThemeColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const [key, prop] of [['red', '--guide-red'], ['blue', '--guide-blue'], ['gray', '--sphere']]) {
+    const v = cs.getPropertyValue(prop).trim();
+    if (v) COLORS[key] = v;
+  }
+}
+
+const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, HOME_Y = 0.18, LIFT = 0.35, ZOOM_MIN = 0.3, ZOOM_MAX = 6, SPHERE_OPACITY = 0.55;
+const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
+const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', A: 'ink', B: 'ink', C: 'ink' };
+const v3 = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
+
+class GeoBuilder {
+  constructor() { this.pos = []; this.nor = []; this.idx = []; }
+  vert(p, n) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); return this.pos.length / 3 - 1; }
+  tri(a, b, c) {
+    const P = this.pos, N = this.nor;
+    const e1x = P[b * 3] - P[a * 3], e1y = P[b * 3 + 1] - P[a * 3 + 1], e1z = P[b * 3 + 2] - P[a * 3 + 2];
+    const e2x = P[c * 3] - P[a * 3], e2y = P[c * 3 + 1] - P[a * 3 + 1], e2z = P[c * 3 + 2] - P[a * 3 + 2];
+    const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
+    const nx = N[a * 3] + N[b * 3] + N[c * 3], ny = N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1], nz = N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2];
+    if (cx * nx + cy * ny + cz * nz < 0) this.idx.push(a, c, b); else this.idx.push(a, b, c);
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setIndex(this.idx); g.computeBoundingSphere(); return g;
+  }
+}
+
+function sphereGeometry(solid) {
+  const ball = makeBall(solid), { width, cut, r0 } = ball;
+  const g = new GeoBuilder(), SEG_A = 48, SEG_R = 72, a0 = Math.acos(r0), rows = [];
+  for (let i = 0; i <= SEG_A; i++) {
+    const a = -a0 + (2 * a0 * i) / SEG_A, x = width * Math.sin(a), rho = Math.cos(a), row = [];
+    for (let j = 0; j < SEG_R; j++) {
+      const t = (j / SEG_R) * Math.PI * 2;
+      const q = ball.stretch(x, rho * Math.cos(t), rho * Math.sin(t));
+      row.push(g.vert(v3(q), v3(ball.normal(...q))));
+    }
+    rows.push(row);
+  }
+  for (let i = 0; i < SEG_A; i++) {
+    for (let j = 0; j < SEG_R; j++) {
+      const j2 = (j + 1) % SEG_R;
+      g.tri(rows[i][j], rows[i][j2], rows[i + 1][j2]); g.tri(rows[i][j], rows[i + 1][j2], rows[i + 1][j]);
+    }
+  }
+  for (const sx of [1, -1]) {
+    const n = new THREE.Vector3(sx, 0, 0), c = g.vert(new THREE.Vector3(sx * cut, 0, 0), n), ring = [];
+    for (let j = 0; j < SEG_R; j++) {
+      const t = (j / SEG_R) * Math.PI * 2;
+      ring.push(g.vert(v3(ball.stretch(sx * cut, r0 * Math.cos(t), r0 * Math.sin(t))), n));
+    }
+    for (let j = 0; j < SEG_R; j++) g.tri(c, ring[j], ring[(j + 1) % SEG_R]);
+  }
+  return g.geometry();
+}
+
+function addBall(g, c, r) {
+  const LAT = 6, LON = 10, rows = [];
+  for (let i = 0; i <= LAT; i++) {
+    const a = (i / LAT) * Math.PI, row = [];
+    for (let j = 0; j < LON; j++) {
+      const b = (j / LON) * Math.PI * 2;
+      const n = new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b));
+      row.push(g.vert(c.clone().addScaledVector(n, r), n));
+    }
+    rows.push(row);
+  }
+  for (let i = 0; i < LAT; i++) {
+    for (let j = 0; j < LON; j++) {
+      const j2 = (j + 1) % LON;
+      g.tri(rows[i][j], rows[i][j2], rows[i + 1][j2]); g.tri(rows[i][j], rows[i + 1][j2], rows[i + 1][j]);
+    }
+  }
+}
+
+function addTube(g, pts, closed, r) {
+  const RADIAL = 10, n = pts.length;
+  if (n < 2) return;
+  const T = [];
+  for (let i = 0; i < n; i++) {
+    const prev = pts[closed ? (i - 1 + n) % n : Math.max(0, i - 1)];
+    const next = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+    const t = next.clone().sub(prev);
+    if (t.lengthSq() < 1e-16) t.copy(T[i - 1] ?? new THREE.Vector3(1, 0, 0));
+    T.push(t.normalize());
+  }
+  const N = Math.abs(T[0].y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  N.addScaledVector(T[0], -N.dot(T[0])).normalize();
+  const q = new THREE.Quaternion(), rings = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0) { q.setFromUnitVectors(T[i - 1], T[i]); N.applyQuaternion(q); N.addScaledVector(T[i], -N.dot(T[i])).normalize(); }
+    const B = new THREE.Vector3().crossVectors(T[i], N), ring = [];
+    for (let j = 0; j < RADIAL; j++) {
+      const a = (j / RADIAL) * Math.PI * 2;
+      const d = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a));
+      ring.push(g.vert(pts[i].clone().addScaledVector(d, r), d));
+    }
+    rings.push(ring);
+  }
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const r1 = rings[i], r2 = rings[(i + 1) % n];
+    for (let j = 0; j < RADIAL; j++) {
+      const j2 = (j + 1) % RADIAL;
+      g.tri(r1[j], r1[j2], r2[j2]); g.tri(r1[j], r2[j2], r2[j]);
+    }
+  }
+  if (!closed) { addBall(g, pts[0], r); addBall(g, pts[n - 1], r); }
+}
+
+function buildGeometries(shape, line) {
+  const head = buildHead(shape, line * LIFT);
+  const red = new GeoBuilder(), blue = new GeoBuilder();
+  for (const l of head.lines) addTube(l.color === RED ? red : blue, l.pts.map(v3), l.closed, line);
+  return { head, sphere: sphereGeometry(head.solid), red: red.geometry(), blue: blue.geometry() };
+}
+
+function solveLinear(M, b) {
+  const n = b.length, A = M.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    if (Math.abs(A[piv][c]) < 1e-14) return null;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  const d = new Array(n);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = A[r][n];
+    for (let k = r + 1; k < n; k++) s -= A[r][k] * d[k];
+    d[r] = s / A[r][r];
+  }
+  return d.every(Number.isFinite) ? d : null;
+}
+
+class HeadView {
+  constructor(host, labelHost) {
+    this.host = host; this.labelHost = labelHost;
+    this.onViewChange = null; this.onGestureStart = null;
+    this.display = { sphere: true, labels: true };
+    this.zoom = 1;
+
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    host.appendChild(renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    this.camera.position.set(0, 0, DIST);
+    this.camera.updateMatrixWorld();
+
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.4));
+    const key = new THREE.DirectionalLight(0xffffff, 1.5);
+    key.position.set(-2.5, 3, 4); this.scene.add(key);
+
+    const steps = new Uint8Array([150, 205, 255]);
+    const gradient = new THREE.DataTexture(steps, steps.length, 1, THREE.RedFormat);
+    gradient.minFilter = gradient.magFilter = THREE.NearestFilter; gradient.needsUpdate = true;
+
+    this.head = new THREE.Group(); this.scene.add(this.head);
+    this.sphereDepth = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ colorWrite: false }));
+    this.sphereDepth.renderOrder = -1;
+    this.sphere = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({ color: COLORS.gray, gradientMap: gradient, transparent: true, opacity: SPHERE_OPACITY, depthWrite: false }));
+    this.redLines = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.red }));
+    this.blueLines = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.blue }));
+    this.head.add(this.sphereDepth, this.sphere, this.redLines, this.blueLines);
+
+    this.applyColors();
+
+    this.labels = {}; this.labelState = [];
+    for (const id of Object.keys(LABEL_TEXT)) {
+      const el = document.createElement('span');
+      el.className = `guide-label guide-label--${LABEL_COLOR[id]}`;
+      el.textContent = LABEL_TEXT[id];
+      labelHost.appendChild(el);
+      this.labels[id] = el;
+    }
+
+    this.resetView(false);
+    this.bindPointer();
+    new ResizeObserver(() => this.resize()).observe(host);
+    this.resize();
+  }
+
+  setShape(shape, line) {
+    const built = buildGeometries(shape, line);
+    for (const m of [this.sphereDepth, this.redLines, this.blueLines]) m.geometry?.dispose();
+    this.headData = built.head;
+    this.sphereDepth.geometry = built.sphere;
+    this.sphere.geometry = built.sphere;
+    this.redLines.geometry = built.red;
+    this.blueLines.geometry = built.blue;
+    this.requestRender();
+  }
+
+  applyColors() {
+    readThemeColors();
+    this.sphere.material.color.set(COLORS.gray);
+    this.redLines.material.color.set(COLORS.red);
+    this.blueLines.material.color.set(COLORS.blue);
+    this.requestRender();
+  }
+
+  setDisplay({ sphere, labels }) {
+    this.display = { sphere: !!sphere, labels: !!labels };
+    this.sphereDepth.visible = this.sphere.visible = this.display.sphere;
+    this.requestRender();
+  }
+
+  resetView(notify = true) {
+    this.head.quaternion.identity();
+    this.head.position.set(0, HOME_Y, 0);
+    this.zoom = 1;
+    this.applyCamera();
+    if (notify) this.changed();
+  }
+
+  setYaw(deg) { this.head.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg)); this.changed(); }
+  isYaw(deg) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg)); return this.head.quaternion.angleTo(q) < THREE.MathUtils.degToRad(2); }
+  getView() { const q = this.head.quaternion, p = this.head.position; return { q: [q.x, q.y, q.z, q.w], pos: [p.x, p.y], zoom: this.zoom }; }
+
+  setView(v) {
+    const ok = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+    if (!v || !ok(v.q, 4) || !ok(v.pos, 2) || !Number.isFinite(v.zoom)) return;
+    this.head.quaternion.set(...v.q).normalize();
+    this.head.position.set(v.pos[0], v.pos[1], 0);
+    this.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, v.zoom));
+    this.applyCamera();
+  }
+
+  resize() {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    if (!w || !h) return;
+    this.width = w; this.height = h;
+    this.renderer.setSize(w, h); this.applyCamera();
+  }
+
+  applyCamera() {
+    if (!this.width) return;
+    const aspect = this.width / this.height;
+    this.visibleH = Math.max(NEED_H, NEED_W / aspect);
+    this.camera.aspect = aspect;
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(this.visibleH / 2 / DIST));
+    this.camera.zoom = this.zoom;
+    this.camera.updateProjectionMatrix();
+    this.requestRender();
+  }
+
+  pxToWorld() { return this.visibleH / this.zoom / this.height; }
+  headOnScreen() { const v = this.head.position.clone().project(this.camera); return { x: ((v.x + 1) / 2) * this.width, y: ((1 - v.y) / 2) * this.height }; }
+
+  ballVector(x, y) {
+    const c = this.headOnScreen(), r = 0.45 * Math.min(this.width, this.height);
+    let vx = (x - c.x) / r, vy = -(y - c.y) / r;
+    const d2 = vx * vx + vy * vy;
+    if (d2 > 1) { const d = Math.sqrt(d2); return new THREE.Vector3(vx / d, vy / d, 0); }
+    return new THREE.Vector3(vx, vy, Math.sqrt(1 - d2));
+  }
+
+  rotateBetween(x0, y0, x1, y1) {
+    const a = this.ballVector(x0, y0), b = this.ballVector(x1, y1);
+    const q = new THREE.Quaternion().setFromUnitVectors(a, b);
+    if (![q.x, q.y, q.z, q.w].every(Number.isFinite)) return;
+    this.head.quaternion.premultiply(q).normalize();
+  }
+
+  panBy(dx, dy) { const k = this.pxToWorld(); this.head.position.x += dx * k; this.head.position.y -= dy * k; }
+
+  zoomAt(factor, x, y) {
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, this.zoom * factor)), f = next / this.zoom;
+    if (f === 1) return;
+    const mx = x - this.width / 2, my = y - this.height / 2;
+    this.zoom = next; this.applyCamera(); this.panBy(mx * (1 - f), my * (1 - f));
+  }
+
+  bindPointer() {
+    const el = this.renderer.domElement;
+    el.style.touchAction = 'none';
+    const pts = new Map();
+    let mode = null, last = null, pinch = null, moved = false, lastWheel = 0;
+    const local = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const pinchInfo = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('pointerdown', (e) => {
+      try { el.setPointerCapture(e.pointerId); } catch { }
+      pts.set(e.pointerId, local(e));
+      if (pts.size === 1) {
+        moved = false; mode = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'rotate'; last = local(e);
+      } else if (pts.size === 2) { mode = 'pinch'; pinch = pinchInfo(); }
+      e.preventDefault();
     });
-
-    smoothToggle.addEventListener('change', (e) => {
-      PolylineEditor.isSmooth = e.target.checked;
-      PolylineEditor.render();
+    el.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      const p = local(e); pts.set(e.pointerId, p);
+      if (mode && !moved) { moved = true; this.onGestureStart?.(); }
+      if (mode === 'rotate') { this.rotateBetween(last.x, last.y, p.x, p.y); last = p; }
+      else if (mode === 'pan') { this.panBy(p.x - last.x, p.y - last.y); last = p; }
+      else if (mode === 'pinch' && pts.size >= 2) {
+        const now = pinchInfo(); this.panBy(now.x - pinch.x, now.y - pinch.y);
+        if (pinch.d > 0 && now.d > 0) this.zoomAt(now.d / pinch.d, now.x, now.y);
+        pinch = now;
+      } else return;
+      this.changed();
     });
+    const end = (e) => {
+      if (!pts.delete(e.pointerId)) return;
+      if (pts.size === 1 && mode === 'pinch') { mode = 'rotate'; last = [...pts.values()][0]; }
+      else if (pts.size === 0) mode = null;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (e.timeStamp - lastWheel > 500) this.onGestureStart?.();
+      lastWheel = e.timeStamp;
+      const p = local(e); const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      this.zoomAt(Math.exp(-dy * 0.0015), p.x, p.y);
+      this.changed();
+    }, { passive: false });
+  }
 
-    mainSvg.addEventListener('click', (e) => {
-      if (!PolylineEditor.isDrawing) return;
-      
-      const target = e.target;
-      if (target === mainSvg || target.id === 'bgImage' || target.id === 'headsLayer' || target.id === 'headGridLayer') {
-        const pt = mainSvg.createSVGPoint();
-        pt.x = e.clientX;
-        pt.y = e.clientY;
-        const ctm = mainSvg.getScreenCTM();
-        if (ctm) {
-          const svgP = pt.matrixTransform(ctm.inverse());
-          PolylineEditor.addPoint(svgP.x, svgP.y);
+  changed() { this.requestRender(); this.onViewChange?.(); }
+
+  projectPose(p, q, px, py, zoom) {
+    const v = v3(p).applyQuaternion(q);
+    const x = v.x + px, y = v.y + py, depth = DIST - v.z;
+    const f = zoom / Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    const nx = ((f / this.camera.aspect) * x) / depth, ny = (f * y) / depth;
+    return { x: ((nx + 1) / 2) * this.width, y: ((1 - ny) / 2) * this.height };
+  }
+
+  fitToPoints(targets, refine = false) {
+    const lm = this.headData?.landmarks;
+    if (!lm || targets.length < 3 || !this.width) return { err: Infinity, choices: 0 };
+    const q0 = this.head.quaternion.clone(), pos0 = this.head.position;
+    const assigns = refine && this.fitAssign ? [this.fitAssign] : [[0, 1], [1, 0]];
+    const starts = refine ? [new THREE.Quaternion()] : [[0, 0], [30, 0], [-30, 0], [0, 25], [0, -25], [30, 20], [-30, 20], [30, -20], [-30, -20]]
+      .map(([yaw, pitch]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0)));
+
+    const front = new THREE.Vector3(0, 0, 1);
+    let best = null; const results = [];
+    for (const assign of assigns) {
+      const P = [lm.eyes[assign[0]], lm.eyes[assign[1]], lm.chin];
+      for (const s of starts) {
+        const qi = s.clone().multiply(q0);
+        const r = this.solvePose(P, targets, qi, pos0.x, pos0.y, this.zoom, refine);
+        r.assign = assign; r.facing = front.clone().applyQuaternion(r.q).z; r.dist = r.q.angleTo(q0);
+        results.push(r);
+        if (!best || r.err < best.err) best = r;
+      }
+    }
+    const ok = results.filter((r) => r.err <= Math.max(2, best.err * 1.5) && r.facing > -0.1);
+    ok.sort((a, b) => a.dist - b.dist);
+    const choices = [];
+    for (const r of ok.length ? ok : [best]) {
+      if (!choices.some((c) => c.q.angleTo(r.q) < THREE.MathUtils.degToRad(8))) choices.push(r);
+    }
+    if (!refine) this.fitChoices = choices;
+    const pick = choices[0];
+    this.applyFit(pick);
+    return { err: pick.err, choices: refine ? (this.fitChoices?.length ?? 1) : choices.length };
+  }
+
+  nextFitChoice() {
+    const list = this.fitChoices;
+    if (!list || list.length < 2) return;
+    list.push(list.shift()); this.applyFit(list[0]);
+  }
+
+  applyFit(pick) {
+    this.fitAssign = pick.assign;
+    this.head.quaternion.copy(pick.q);
+    this.head.position.set(pick.px, pick.py, 0);
+    this.zoom = pick.zoom;
+    this.applyCamera(); this.changed();
+  }
+
+  solvePose(P, T, qi, px0, py0, zoom0, refine) {
+    const pose = (x) => {
+      const w = new THREE.Vector3(x[0], x[1], x[2]);
+      const ang = w.length();
+      const dq = ang > 1e-12 ? new THREE.Quaternion().setFromAxisAngle(w.divideScalar(ang), ang) : new THREE.Quaternion();
+      return { q: dq.multiply(qi), px: x[3], py: x[4], zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.exp(x[5]))) };
+    };
+    const resid = (x) => {
+      const p = pose(x), r = [];
+      for (let i = 0; i < 3; i++) {
+        const s = this.projectPose(P[i], p.q, p.px, p.py, p.zoom);
+        r.push(s.x - T[i].x, s.y - T[i].y);
+      }
+      return r;
+    };
+    const cost = (r) => r.reduce((a, v) => a + v * v, 0);
+
+    let x = [0, 0, 0, px0, py0, Math.log(zoom0)];
+    if (!refine) {
+      const spread = (pts) => {
+        const cx = (pts[0].x + pts[1].x + pts[2].x) / 3, cy = (pts[0].y + pts[1].y + pts[2].y) / 3;
+        return { cx, cy, r: Math.hypot(...pts.map((p) => Math.hypot(p.x - cx, p.y - cy))) || 1 };
+      };
+      const st = spread(T);
+      const sm = spread(P.map((p) => this.projectPose(p, qi, px0, py0, zoom0)));
+      const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom0 * (st.r / sm.r)));
+      x[5] = Math.log(z);
+      const sm2 = spread(P.map((p) => this.projectPose(p, qi, px0, py0, z)));
+      const k = this.visibleH / z / this.height;
+      x[3] += (st.cx - sm2.cx) * k; x[4] -= (st.cy - sm2.cy) * k;
+    }
+
+    let r = resid(x), c = cost(r), lambda = 1e-2;
+    const H = 1e-5;
+    for (let it = 0; it < (refine ? 15 : 60) && c > 1e-4; it++) {
+      const J = [];
+      for (let j = 0; j < 6; j++) {
+        const xh = x.slice(); xh[j] += H;
+        const rh = resid(xh); J.push(rh.map((v, i) => (v - r[i]) / H));
+      }
+      const A = [...Array(6)].map((_, a) => [...Array(6)].map((_, b) => J[a].reduce((s, v, i) => s + v * J[b][i], 0)));
+      const g = [...Array(6)].map((_, a) => J[a].reduce((s, v, i) => s + v * r[i], 0));
+      let improved = false;
+      for (let tries = 0; tries < 8 && !improved; tries++) {
+        const M = A.map((row, a) => row.map((v, b) => (a === b ? v * (1 + lambda) + 1e-9 : v)));
+        const d = solveLinear(M, g.map((v) => -v));
+        if (!d) { lambda *= 10; continue; }
+        const xn = x.map((v, j) => v + d[j]);
+        const rn = resid(xn), cn = cost(rn);
+        if (cn < c) { x = xn; r = rn; c = cn; lambda = Math.max(1e-7, lambda / 3); improved = true; }
+        else lambda *= 5;
+      }
+      if (!improved) break;
+    }
+    const p = pose(x);
+    return { ...p, err: Math.sqrt(c / 3) };
+  }
+
+  requestRender() {
+    if (this.pending) return;
+    this.pending = true;
+    requestAnimationFrame(() => { this.pending = false; this.renderNow(); });
+  }
+
+  renderNow() {
+    if (!this.width || !this.headData) return;
+    this.renderer.render(this.scene, this.camera);
+    this.updateLabels();
+  }
+
+  updateLabels() {
+    this.labelState = [];
+    const on = this.display.labels;
+    this.head.updateMatrixWorld();
+    const cam = this.camera.position, camLocal = this.head.worldToLocal(cam.clone());
+    for (const [id, el] of Object.entries(this.labels)) {
+      const cands = on ? this.headData.labels[id] ?? [] : [];
+      let best = null;
+      for (const c of cands) {
+        const pl = v3(c.p), pw = pl.clone().applyMatrix4(this.head.matrixWorld);
+        const nw = v3(c.n).applyQuaternion(this.head.quaternion);
+        const facing = nw.dot(cam.clone().sub(pw).normalize());
+        const hidden = this.display.sphere && this.occluded(camLocal, pl);
+        const score = facing - (hidden ? 10 : 0);
+        if (!best || score > best.score) best = { score, hidden, pw, nw, t: c.t };
+      }
+      if (!best || best.hidden) { el.hidden = true; continue; }
+      const s = this.toScreen(best.pw);
+      const sn = this.toScreen(best.pw.clone().addScaledVector(best.nw, 0.15));
+      let nx = sn.x - s.x, ny = sn.y - s.y;
+      const dn = Math.hypot(nx, ny);
+      const side = dn > 4 ? [nx / dn, ny / dn] : [0.6, -0.8];
+      let dx = side[0], dy = side[1];
+      if (best.t) {
+        const tw = v3(best.t).normalize().applyQuaternion(this.head.quaternion);
+        const st = this.toScreen(best.pw.clone().addScaledVector(tw, 0.1));
+        const tx = st.x - s.x, ty = st.y - s.y, dt = Math.hypot(tx, ty);
+        if (dt > 1) {
+          dx = -ty / dt; dy = tx / dt;
+          if (dx * side[0] + dy * side[1] < 0) { dx = -dx; dy = -dy; }
         }
       }
-    });
-
-    document.getElementById('clearPolylineBtn').addEventListener('click', () => {
-      if (confirm('Очистить все точки ломаной?')) {
-        PolylineEditor.clear();
+      let x = s.x + dx * 14, y = s.y + dy * 14;
+      for (let k = 0; k < 4 && this.labelState.some((o) => Math.hypot(o.x - x, o.y - y) < 19); k++) {
+        x += dx * 11; y += dy * 11;
       }
-    });
+      el.hidden = false;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      this.labelState.push({ text: LABEL_TEXT[id], el, x, y });
+    }
+  }
 
-    document.getElementById('exportPolylineBtn').addEventListener('click', () => {
-      if (PolylineEditor.points.length === 0) {
-        alert('Нет точек для экспорта!');
-        return;
+  toScreen(v) {
+    const p = v.clone().project(this.camera);
+    return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height };
+  }
+
+  occluded(o3, target3) {
+    const { width, cut, r0, top, back } = this.headData.solid;
+    const toSpec = (v) => [v.x, -v.z, v.y];
+    const o = toSpec(o3), q = toSpec(target3);
+    let d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
+    const dist = Math.hypot(...d); d = d.map((v) => v / dist);
+    const at = (t) => [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
+    const sy = (y) => (y > 0 ? back : 1), sz = (z) => (z > 0 ? top : 1);
+    let hit = Infinity;
+    for (const by of new Set([1, back])) {
+      for (const bz of new Set([1, top])) {
+        const k = [1 / (width * width), 1 / (by * by), 1 / (bz * bz)];
+        const a = k[0] * d[0] * d[0] + k[1] * d[1] * d[1] + k[2] * d[2] * d[2];
+        const b = 2 * (k[0] * o[0] * d[0] + k[1] * o[1] * d[1] + k[2] * o[2] * d[2]);
+        const c = k[0] * o[0] * o[0] + k[1] * o[1] * o[1] + k[2] * o[2] * o[2] - 1;
+        const disc = b * b - 4 * a * c;
+        if (disc < 0) continue;
+        const sq = Math.sqrt(disc);
+        for (const t of [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]) {
+          const p = at(t);
+          if (t > 0 && Math.abs(p[0]) <= cut && sy(p[1]) === by && sz(p[2]) === bz) hit = Math.min(hit, t);
+        }
       }
-      const json = JSON.stringify(PolylineEditor.points, null, 2);
-      console.log('--- ЭКСПОРТ ЛОМАНОЙ КРИВОЙ (координаты viewBox 800x800) ---');
-      console.log(json);
-      
-      navigator.clipboard.writeText(json).then(() => {
-        alert(`Экспортировано ${PolylineEditor.points.length} точек!\nДанные выведены в консоль (F12) и скопированы в буфер обмена.`);
-      }).catch(() => {
-        alert('Данные выведены в консоль (F12). Не удалось скопировать в буфер обмена.');
-      });
+    }
+    if (Math.abs(d[0]) > 1e-9) {
+      for (const sx of [cut, -cut]) {
+        const t = (sx - o[0]) / d[0], p = at(t);
+        const yu = p[1] / sy(p[1]), zu = p[2] / sz(p[2]);
+        if (t > 0 && yu * yu + zu * zu <= r0 * r0) hit = Math.min(hit, t);
+      }
+    }
+    return hit < dist - 0.02;
+  }
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+function stamp() {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+async function savePNG(view, labelFont) {
+  const { renderer, width: w, height: h } = view, prev = renderer.getPixelRatio();
+  renderer.setPixelRatio(2); renderer.setSize(w, h, false); view.renderNow();
+  const out = document.createElement('canvas');
+  out.width = Math.round(w * 2); out.height = Math.round(h * 2);
+  const ctx = out.getContext('2d');
+  ctx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+  ctx.scale(2, 2);
+  const halo = getComputedStyle(document.documentElement).getPropertyValue('--label-halo').trim() || '#fff';
+  ctx.font = labelFont; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const l of view.labelState) {
+    ctx.lineWidth = 4; ctx.strokeStyle = halo; ctx.strokeText(l.text, l.x, l.y);
+    ctx.fillStyle = getComputedStyle(l.el).color; ctx.fillText(l.text, l.x, l.y);
+  }
+  renderer.setPixelRatio(prev); renderer.setSize(w, h, false); view.renderNow();
+  const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('PNG error');
+  download(blob, `loomis-head-${stamp()}.png`);
+}
+async function buildGLB(shape, line, { clearSphere = false } = {}) {
+  const g = buildGeometries(shape, line);
+  const mat = (color, name, opts = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, ...opts }); m.name = name; return m; };
+  const root = new THREE.Group(); root.name = 'loomis-head';
+  const parts = [
+    ['sphere', g.sphere, mat(COLORS.gray, 'gray')],
+    ...(clearSphere ? [['sphere-clear', g.sphere.clone(), mat('#ffffff', 'clear', { transparent: true, opacity: 0.55, depthWrite: false })]] : []),
+    ['lines-red', g.red, mat(COLORS.red, 'red')],
+    ['lines-blue', g.blue, mat(COLORS.blue, 'blue')],
+  ];
+  for (const [name, geo, m] of parts) {
+    geo.scale(0.09, 0.09, 0.09); geo.name = name;
+    const mesh = new THREE.Mesh(geo, m); mesh.name = name; root.add(mesh);
+  }
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true });
+  for (const [, geo, m] of parts) { geo.dispose(); m.dispose(); }
+  return glb;
+}
+async function saveGLB(shape, line, opts) {
+  const glb = await buildGLB(shape, line, opts);
+  download(new Blob([glb], { type: 'model/gltf-binary' }), `loomis-head-${stamp()}.glb`);
+}
+
+/* ==================================================================
+ * 4. ВСПОМОГАТЕЛЬНЫЕ МОДУЛИ (fit.js, images-store.js, scrollbar.js)
+ * ================================================================== */
+function setupFit(view, ui) {
+  let active = false, pts = [];
+  const showMsg = (text) => { ui.msg.textContent = text; };
+  const local = (e) => { const r = ui.layer.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const place = (p) => { p.el.style.transform = `translate(${p.x}px, ${p.y}px)`; };
+  const pin = (p) => { const f = ui.frame(); p.u = (p.x - f.cx) / f.s; p.v = (p.y - f.cy) / f.s; };
+  const unpin = (p) => { const f = ui.frame(); p.x = f.cx + p.u * f.s; p.y = f.cy + p.v * f.s; };
+
+  const fit = (refine) => {
+    const { err, choices } = view.fitToPoints(pts, refine);
+    if (refine) return;
+    showMsg(err > 12 ? 'Погрешность велика. Попробуйте другой ракурс.' : 'Точки можно перетащить для настройки.');
+    ui.other.hidden = choices < 2;
+  };
+
+  function begin() { active = true; clear(); ui.layer.hidden = false; ui.bar.hidden = false; ui.start.setAttribute('aria-pressed', 'true'); showMsg('Кликните по внешнему уголку глаза (1/3)'); ui.other.hidden = true; }
+  function end() { active = false; clear(); ui.layer.hidden = true; ui.bar.hidden = true; ui.start.setAttribute('aria-pressed', 'false'); }
+  function clear() { for (const p of pts) p.el.remove(); pts = []; }
+
+  function addPoint(pos) {
+    const el = document.createElement('span'); el.className = 'fit-pt'; ui.layer.appendChild(el);
+    const p = { ...pos, el }; pin(p); pts.push(p); place(p); bindDrag(p);
+    if (pts.length < 3) showMsg(`Кликните по ${pts.length === 1 ? 'другому уголку глаза (2/3)' : 'кончику подбородка (3/3)'}`);
+    else { ui.beforeChange(); fit(false); }
+  }
+
+  function bindDrag(p) {
+    let dragging = false, moved = false;
+    p.el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { p.el.setPointerCapture(e.pointerId); } catch { } dragging = true; moved = false; });
+    p.el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      if (!moved && pts.length === 3) ui.beforeChange();
+      moved = true; Object.assign(p, local(e)); pin(p); place(p);
+      if (pts.length === 3) fit(true);
     });
-  </script>
+    const stop = () => { if (dragging && moved && pts.length === 3) fit(false); dragging = false; };
+    p.el.addEventListener('pointerup', stop); p.el.addEventListener('pointercancel', stop);
+  }
+
+  ui.layer.addEventListener('pointerdown', (e) => { if (!active || pts.length >= 3 || e.target !== ui.layer) return; e.preventDefault(); addPoint(local(e)); });
+  ui.start.addEventListener('click', () => (active ? end() : begin()));
+  ui.done.addEventListener('click', end);
+  ui.other.addEventListener('click', () => { ui.beforeChange(); view.nextFitChoice(); });
+  document.addEventListener('keydown', (e) => { if (active && e.key === 'Escape') end(); });
+  new ResizeObserver(() => { if (!active || !pts.length) return; for (const p of pts) { unpin(p); place(p); } if (pts.length === 3) requestAnimationFrame(() => fit(true)); }).observe(ui.stage);
+
+  return { end, refit: () => { if (active && pts.length === 3) fit(false); } };
+}
+
+const DB_NAME = 'loomis-head', STORE = 'underlays';
+let dbPromise = null;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+async function runDB(mode, fn) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const tx = d.transaction(STORE, mode);
+    const out = fn(tx.objectStore(STORE));
+    tx.oncomplete = () => resolve(out?.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+async function saveImage(slot, blob, name) { try { await runDB('readwrite', (s) => s.put({ blob, name }, slot)); } catch { } }
+async function deleteImage(slot) { try { await runDB('readwrite', (s) => s.delete(slot)); } catch { } }
+async function loadImages(slots) {
+  const out = {};
+  try { for (const slot of slots) { const v = await runDB('readonly', (s) => s.get(slot)); if (v?.blob instanceof Blob) out[slot] = v; } } catch { }
+  return out;
+}
+
+function setupScrollbar(scroller, bar) {
+  const thumb = bar.firstElementChild;
+  let drag = null;
+  const metrics = () => {
+    const trackH = bar.clientHeight, max = scroller.scrollHeight - scroller.clientHeight;
+    const thumbH = Math.min(trackH, Math.max(44, (trackH * scroller.clientHeight) / scroller.scrollHeight));
+    return { max, thumbH, room: Math.max(1, trackH - thumbH) };
+  };
+  const update = () => {
+    bar.hidden = scroller.clientHeight === 0 || scroller.scrollHeight - scroller.clientHeight <= 1;
+    if (bar.hidden) return;
+    const m = metrics();
+    thumb.style.height = `${m.thumbH}px`;
+    thumb.style.transform = `translateY(${(scroller.scrollTop / m.max) * m.room}px)`;
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); const m = metrics();
+    if (e.target !== thumb) { const y = e.clientY - bar.getBoundingClientRect().top - m.thumbH / 2; scroller.scrollTop = (y / m.room) * m.max; }
+    drag = { y: e.clientY, top: scroller.scrollTop }; try { bar.setPointerCapture(e.pointerId); } catch { } bar.classList.add('dragging');
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!drag) return; const m = metrics(); scroller.scrollTop = drag.top + ((e.clientY - drag.y) * m.max) / m.room;
+  });
+  const end = () => { drag = null; bar.classList.remove('dragging'); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  scroller.addEventListener('scroll', update, { passive: true });
+  const ro = new ResizeObserver(update); ro.observe(scroller); for (const c of scroller.children) ro.observe(c); update();
+}
+
+/* ==================================================================
+ * 5. MAIN (ui-склейка)
+ * ================================================================== */
+const STORE_KEY = 'loomis-head:v1';
+const DEV = new URLSearchParams(location.search).has('dev');
+const HISTORY_MAX = 100;
+const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
+const UNDERLAY_PARAMS = [
+  { key: 'scale',  min: 0.2, max: 3,    step: 0.01, def: 1,   fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'rot',    min: -180, max: 180, step: 1,    def: 0,   fmt: (v) => `${v}°` },
+  { key: 'transp', min: 0,   max: 0.95, step: 0.01, def: 0.4, fmt: (v) => `${Math.round(v * 100)}%` },
+];
+const LINE = { ...LINE_PARAM, fmt: (v) => v.toFixed(3) };
+const shapeFmt = (p) => (v) => (p.unit ? `${Math.round(v)}${p.unit}` : v.toFixed(2));
+const $ = (id) => document.getElementById(id);
+
+function defaultSlot() { return Object.fromEntries(UNDERLAY_PARAMS.map((p) => [p.key, p.def])); }
+function defaultState() {
+  return {
+    preset: 'standard', shape: defaultShape(),
+    display: { line: LINE.def, sphere: true, labels: true },
+    underlay: { tab: 'front', slots: Object.fromEntries(SLOTS.map((s) => [s.id, defaultSlot()])) },
+    view: null,
+  };
+}
+const clampTo = (p, v) => (Number.isFinite(Number(v)) ? Math.min(p.max, Math.max(p.min, Number(v))) : p.def);
+
+function sanitize(raw) {
+  const s = defaultState();
+  if (!raw || typeof raw !== 'object') return s;
+  s.shape = clampShape(raw.shape);
+  s.preset = PRESETS.some((p) => p.id === raw.preset) ? raw.preset : null;
+  if (raw.display) { s.display.line = clampTo(LINE, raw.display.line); s.display.sphere = raw.display.sphere !== false; s.display.labels = raw.display.labels !== false; }
+  if (raw.underlay) {
+    if (SLOTS.some((x) => x.id === raw.underlay.tab)) s.underlay.tab = raw.underlay.tab;
+    for (const slot of SLOTS) { const src = raw.underlay.slots?.[slot.id] ?? {}; for (const p of UNDERLAY_PARAMS) s.underlay.slots[slot.id][p.key] = clampTo(p, src[p.key]); }
+  }
+  s.view = raw.view ?? null;
+  return s;
+}
+
+function load() { try { return sanitize(JSON.parse(localStorage.getItem(STORE_KEY))); } catch { return defaultState(); } }
+let state = load(), saveTimer = 0;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { state.view = view.getView(); localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { } }, 300); }
+
+let view;
+try { view = new HeadView($('gl'), $('labels')); }
+catch (err) { alert('WebGL не поддерживается браузером'); throw err; }
+
+view.setView(state.view);
+view.onViewChange = save;
+view.onGestureStart = () => pushHistory();
+
+const fitter = setupFit(view, {
+  layer: $('fit-layer'), bar: $('fit-bar'), msg: $('fit-msg'), start: $('fit-start'), done: $('fit-done'), other: $('fit-other'), stage: $('stage'),
+  beforeChange: () => pushHistory(),
+  frame: () => {
+    const st = $('stage'), cur = images[state.underlay.tab];
+    const w = st.clientWidth, h = st.clientHeight;
+    return { cx: w / 2, cy: h / 2, s: cur ? Math.min(w / cur.w, h / cur.h) : Math.min(w, h) };
+  },
+});
+$('fit-start').hidden = !DEV;
+
+const history = [];
+const snapshot = () => JSON.stringify({ ...state, view: view.getView() });
+function pushHistory() { history.push(snapshot()); if (history.length > HISTORY_MAX) history.shift(); $('undo').disabled = false; }
+function undo() {
+  const cur = snapshot();
+  let prev; do prev = history.pop(); while (prev === cur);
+  $('undo').disabled = history.length === 0;
+  if (!prev) return;
+  const raw = JSON.parse(prev);
+  state = sanitize(raw); view.setView(raw.view); syncAll(); applyShape(); renderUnderlay(); save();
+}
+function applyShape() { view.setShape(state.shape, state.display.line); }
+
+function makeSlider(host, p, idPrefix, get, set, fmt) {
+  const row = document.createElement('div'); row.className = 'slider';
+  const id = `${idPrefix}-${p.key}`;
+  row.innerHTML = `<label for="${id}">${p.label}</label><input type="range" id="${id}"><output for="${id}"></output>`;
+  const [label, input, out] = row.children;
+  Object.assign(input, { min: p.min, max: p.max, step: p.step });
+  host.appendChild(row);
+
+  const sync = () => { const v = get(); input.value = v; out.textContent = fmt(v); };
+  let dragging = false;
+  input.addEventListener('input', () => { if (!dragging) { pushHistory(); dragging = true; } set(Number(input.value)); out.textContent = fmt(Number(input.value)); });
+  input.addEventListener('change', () => { dragging = false; });
+  const reset = () => { pushHistory(); set(p.def); sync(); };
+  row.addEventListener('dblclick', reset);
+
+  let timer = 0, start = null;
+  input.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    start = { x: e.clientX, y: e.clientY };
+    timer = setTimeout(() => { reset(); navigator.vibrate?.(15); }, 600);
+  });
+  input.addEventListener('pointermove', (e) => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) clearTimeout(timer); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) input.addEventListener(ev, () => { clearTimeout(timer); start = null; });
+
+  sync(); return sync;
+}
+
+const syncers = [];
+const SHAPE_GROUPS = { cut: 'Голова (сфера)', eye: 'Лицо', jaw_start: 'Челюсть', chin_len: 'Подбородок' };
+for (const p of SHAPE_PARAMS) {
+  if (SHAPE_GROUPS[p.key]) {
+    const h = document.createElement('h3'); h.className = 'group-h'; h.textContent = SHAPE_GROUPS[p.key];
+    $('shape-sliders').appendChild(h);
+  }
+  syncers.push(makeSlider($('shape-sliders'), p, 'shape', () => state.shape[p.key], (v) => {
+    state.shape[p.key] = v; state.preset = null; renderPresets(); applyShape(); save();
+  }, shapeFmt(p)));
+}
+
+syncers.push(makeSlider($('display-sliders'), LINE, 'display', () => state.display.line, (v) => { state.display.line = v; applyShape(); save(); }, LINE.fmt));
+
+const curSlot = () => state.underlay.slots[state.underlay.tab];
+for (const p of UNDERLAY_PARAMS) {
+  syncers.push(makeSlider($('underlay-sliders'), p, 'underlay', () => curSlot()[p.key], (v) => { curSlot()[p.key] = v; renderUnderlay(); save(); }, p.fmt));
+}
+
+const presetButtons = PRESETS.map((p) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = p.label;
+  b.addEventListener('click', () => { pushHistory(); state.preset = p.id; state.shape = presetShape(p.id); syncAll(); applyShape(); save(); });
+  $('presets').appendChild(b); return b;
+});
+function renderPresets() { PRESETS.forEach((p, i) => presetButtons[i].setAttribute('aria-pressed', String(state.preset === p.id))); }
+
+function renderDisplay() {
+  $('toggle-sphere').setAttribute('aria-pressed', String(state.display.sphere));
+  $('toggle-labels').setAttribute('aria-pressed', String(state.display.labels));
+  view.setDisplay(state.display);
+}
+for (const [btn, key] of [['toggle-sphere', 'sphere'], ['toggle-labels', 'labels']]) {
+  $(btn).addEventListener('click', () => { pushHistory(); state.display[key] = !state.display[key]; renderDisplay(); save(); });
+}
+
+const images = {};
+const tabButtons = SLOTS.map((slot) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
+  b.setAttribute('role', 'tab'); b.textContent = slot.label;
+  b.addEventListener('click', () => { state.underlay.tab = slot.id; syncAll(); renderUnderlay(); save(); });
+  $('underlay-tabs').appendChild(b); return b;
+});
+
+function renderUnderlay() {
+  const tab = state.underlay.tab;
+  SLOTS.forEach((s, i) => { tabButtons[i].setAttribute('aria-selected', String(s.id === tab)); tabButtons[i].classList.toggle('has-image', !!images[s.id]); });
+  const img = $('underlay-img'), cur = images[tab];
+  $('underlay-remove').hidden = !cur; $('underlay-sliders').hidden = !cur;
+  $('underlay-name').textContent = cur ? cur.name : 'Файл, drag&drop или Ctrl+V';
+  if (!cur) { img.removeAttribute('src'); return; }
+  if (img.getAttribute('src') !== cur.url) img.src = cur.url;
+  const stage = $('stage'), fit = Math.min(stage.clientWidth / cur.w, stage.clientHeight / cur.h), s = curSlot();
+  img.style.width = `${cur.w * fit}px`; img.style.height = `${cur.h * fit}px`;
+  img.style.transform = `translate(-50%, -50%) rotate(${s.rot}deg) scale(${s.scale})`;
+  img.style.opacity = String(1 - s.transp);
+}
+
+function loadUnderlay(file, { slot = state.underlay.tab, name = file?.name, persist = true } = {}) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const label = name || 'Вставленное изображение', url = URL.createObjectURL(file), probe = new Image();
+  probe.onload = () => {
+    if (images[slot]) URL.revokeObjectURL(images[slot].url);
+    images[slot] = { url, name: label, w: probe.naturalWidth, h: probe.naturalHeight };
+    if (persist) saveImage(slot, file, label); renderUnderlay();
+  };
+  probe.onerror = () => URL.revokeObjectURL(url); probe.src = url;
+}
+
+$('underlay-pick').addEventListener('click', () => $('underlay-input').click());
+$('underlay-input').addEventListener('change', (e) => { loadUnderlay(e.target.files?.[0]); e.target.value = ''; });
+$('underlay-remove').addEventListener('click', () => {
+  const slot = state.underlay.tab;
+  if (images[slot]) URL.revokeObjectURL(images[slot].url);
+  delete images[slot]; deleteImage(slot); renderUnderlay();
+});
+document.addEventListener('paste', (e) => {
+  const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'));
+  if (item) { e.preventDefault(); loadUnderlay(item.getAsFile()); }
+});
+
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; dragDepth++; $('drop-cover').hidden = false; });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop-cover').hidden = true; } });
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('drop-cover').hidden = true;
+  loadUnderlay(e.dataTransfer.files?.[0]);
+});
+new ResizeObserver(() => renderUnderlay()).observe($('stage'));
+
+async function runSave(btn, fn) {
+  const msg = $('save-msg'); btn.disabled = true; msg.textContent = '';
+  try { await fn(); } catch (err) { console.error(err); msg.textContent = 'Не удалось сохранить. Попробуйте ещё раз.'; }
+  finally { btn.disabled = false; }
+}
+$('save-png').addEventListener('click', (e) => runSave(e.currentTarget, async () => {
+  const font = getComputedStyle(document.querySelector('.guide-label')).font;
+  await savePNG(view, font);
+}));
+$('save-glb').addEventListener('click', (e) => runSave(e.currentTarget, async () => {
+  await saveGLB(state.shape, state.display.line, { clearSphere: DEV });
+}));
+
+$('reset-all').addEventListener('click', () => {
+  fitter.end(); pushHistory(); state = defaultState(); view.resetView(false);
+  syncAll(); applyShape(); renderUnderlay(); save();
+});
+
+$('about-open').addEventListener('click', () => $('about').showModal());
+$('about').addEventListener('click', (e) => {
+  const r = $('about').getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('about').close();
+});
+
+$('sheet-handle').addEventListener('click', () => {
+  const open = $('panel').classList.toggle('open');
+  $('sheet-handle').setAttribute('aria-expanded', String(open));
+});
+
+const ANGLES = { front: [0], side: [-90, 90], oblique: [-45, 45] };
+for (const b of document.querySelectorAll('[data-angle]')) {
+  b.addEventListener('click', () => {
+    const [first, second] = ANGLES[b.dataset.angle];
+    const deg = second !== undefined && view.isYaw(first) ? second : first;
+    pushHistory(); view.setYaw(deg); fitter.refit();
+  });
+}
+
+$('undo').addEventListener('click', undo);
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+});
+
+function syncAll() { for (const s of syncers) s(); renderPresets(); renderDisplay(); }
+
+syncAll(); applyShape(); renderUnderlay();
+setupScrollbar($('panel-body'), $('panel-scrollbar'));
+
+loadImages(SLOTS.map((x) => x.id)).then((saved) => {
+  for (const [slot, v] of Object.entries(saved)) loadUnderlay(v.blob, { slot, name: v.name, persist: false });
+});
+document.fonts?.ready.then(() => view.requestRender());
+</script>
 </body>
 </html>
