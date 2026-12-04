@@ -118,6 +118,16 @@
       align-items: center;
     }
 
+    /* Новые стили для групп */
+    .param-group-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-color);
+      margin: 1rem 0 0.5rem 0;
+      border-bottom: 2px solid var(--accent-color);
+      padding-bottom: 2px;
+    }
+
     .control-group {
       display: flex;
       flex-direction: column;
@@ -409,10 +419,23 @@
       const L0_BASE = 0 / 5, L3_BASE = 3 / 5, L4_BASE = 4 / 5, L5_BASE = 5 / 5;
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
+      // Новая структура параметров, вдохновленная примером
       const DEFAULT_PARAMS = {
-        topShift: 0, bottomShift: 0, widthMul: 1.0, radiusMul: 1.0,
-        chinHeightShift: 0, chinWidth: 0.10,
-        jawAttach: 0.20, jawLength: 0.35, jawAngleWidth: -0.30,
+        // Head (Ball)
+        headWidth: 1.0,
+        headHeight: 1.0,
+        topShift: 0,
+        backShift: 0,
+        // Jawline
+        jawStart: 0,
+        jawLength: 0.35,
+        jawTilt: 10,
+        jawWidth: 0.62,
+        // Chin
+        chinHeight: 1.0,
+        chinFront: 0.85,
+        chinWidth: 0.22,
+        chinRound: 0.5,
       };
 
       const params = { ...DEFAULT_PARAMS };
@@ -481,22 +504,21 @@
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
         // 1. Ширина головы — работает в Анфасе и 3/4, НЕ работает в Профиле
-        let effectiveWidthMul = params.widthMul;
+        let effectiveWidth = params.headWidth;
         if (currentView === 'left' || currentView === 'right') {
-          effectiveWidthMul = DEFAULT_PARAMS.widthMul;
+          effectiveWidth = 1.0;
         }
 
-        // 2. Вершина головы — двигает только L0 (не влияет на радиус напрямую)
+        // 2. Вершина головы — двигает L0
         let l0 = topY + L0_BASE * headH + params.topShift * headH;
         
-        // 3. Затылок головы — двигает L3, работает в Профиле и 3/4, не работает в Анфасе
-        let effectiveBottomShift = params.bottomShift;
+        // 3. Затылок головы — двигает L3 (работает в Профиле и 3/4, отключен в Анфасе)
+        let effectiveBackShift = params.backShift;
         if (currentView === 'front') {
-          effectiveBottomShift = DEFAULT_PARAMS.bottomShift;
+          effectiveBackShift = 0;
         }
-        let l3 = topY + L3_BASE * headH + effectiveBottomShift * headH;
+        let l3 = topY + L3_BASE * headH + effectiveBackShift * headH;
 
-        // Минимальный зазор между L0 и L3
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
           const mid = (l0 + l3) / 2;
           l0 = mid - (MIN_GAP_L0_L3 * headH) / 2;
@@ -504,10 +526,10 @@
         }
 
         const cy = (l0 + l3) / 2;
-        const ry = ((l3 - l0) / 2) * params.radiusMul;
-        const rx = ry * effectiveWidthMul;
+        const ry = ((l3 - l0) / 2) * params.headHeight;
+        const rx = ry * effectiveWidth;
 
-        let l4 = topY + L4_BASE * headH + params.chinHeightShift * headH;
+        let l4 = topY + L4_BASE * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
         if (l4 < l4Min) l4 = l4Min;
@@ -520,13 +542,13 @@
 
         const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
         
+        // В АНФАСЕ ползунок jawAttach не влияет ни на что
         const isFront = currentView === 'front';
-        const effectiveJawAttach = isFront ? DEFAULT_PARAMS.jawAttach : params.jawAttach;
-        const effectiveJawAngleWidth = isFront ? DEFAULT_PARAMS.jawAngleWidth : params.jawAngleWidth;
+        const effectiveJawStart = isFront ? 0 : params.jawStart;
+        const effectiveJawTilt = isFront ? 10 : params.jawTilt;
         
-        const attachRatio = clamp(effectiveJawAttach, -0.98, 0.98);
-        const baseTheta = Math.asin(attachRatio);
-        const angleDX = effectiveJawAngleWidth * rx;
+        const attachRatio = clamp(effectiveJawStart, -0.98, 0.98);
+        const baseTheta = Math.asin(attachRatio) + (effectiveJawTilt * Math.PI / 180);
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
         const jawLen = Math.min(params.jawLength, maxJawLen);
         const jawDY = jawLen * headH;
@@ -536,7 +558,7 @@
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
           
-          const angleX = clamp(attachX + sign * angleDX, cx - rx * 1.2, cx + rx * 1.2);
+          const angleX = attachX + sign * (params.jawWidth - 0.62) * rx * 2;
           const angleY = attachY + jawDY;
           
           return {
@@ -559,24 +581,27 @@
         let newY = p.y;
 
         const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
-        const dyHeight = (params.chinHeightShift - DEFAULT_PARAMS.chinHeightShift) * 300;
-        const dxAttach = (params.jawAttach - DEFAULT_PARAMS.jawAttach) * 200; 
-        const dxAngle = (params.jawAngleWidth - DEFAULT_PARAMS.jawAngleWidth) * 200;
+        const dyHeight = (params.chinHeight - DEFAULT_PARAMS.chinHeight) * 300;
+        const dxFront = (params.chinFront - DEFAULT_PARAMS.chinFront) * 200; 
+        const dxRound = (params.chinRound - DEFAULT_PARAMS.chinRound) * 100;
 
         if (type === '3/4') {
           if (p.id === 'P2') { 
             newY += dyHeight;
             newX += (p.x < h.cx ? -dxWidth : dxWidth); 
-            newX += dxAttach; 
+            newX += dxFront; 
+            newY += dxRound;
           }
         } else if (type === 'profile') {
           if (p.id === 'P3') { 
             newY += dyHeight;
-            newX += dxAttach; 
+            newX += dxFront; 
             newX += (p.x < h.cx ? -dxWidth : dxWidth); 
+            newY += dxRound;
           }
           if (p.id === 'P2') { 
-            newX += dxAngle;
+            // P2 - это нос в профиле. Выступ носа регулируем через что-то. 
+            // В текущей модели нет ползунка носа, оставим как есть.
           }
         }
 
@@ -931,37 +956,73 @@
     function createControls() {
       const container = document.getElementById('controlsList');
       const params = window.Head.getParams();
-      for (const [key, defaultValue] of Object.entries(params)) {
-        const group = document.createElement('div');
-        group.className = 'control-group';
-        const label = document.createElement('label');
-        let displayName = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-        
-        if (key === 'chinHeightShift') displayName = 'Высота подбородка';
-        if (key === 'chinWidth') displayName = 'Ширина подбородка';
-        if (key === 'jawAttach') displayName = 'Подбородок вперед/назад';
-        if (key === 'jawAngleWidth') displayName = 'Нос вперед/назад';
-        if (key === 'widthMul') displayName = 'Ширина Головы';
-        if (key === 'topShift') displayName = 'Вершина Головы';
-        if (key === 'bottomShift') displayName = 'Затылок Головы';
 
-        label.innerHTML = `${displayName}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
-        const input = document.createElement('input');
-        input.type = 'range';
-        if (key.includes('Mul')) { input.min = 0.1; input.max = 2.0; input.step = 0.01; } 
-        else if (key.includes('Width') || key.includes('Length') || key.includes('Height')) { input.min = 0.0; input.max = 1.0; input.step = 0.01; } 
-        else { input.min = -1.0; input.max = 1.0; input.step = 0.01; }
-        input.value = defaultValue;
-        inputRefs[key] = input;
-        input.addEventListener('input', (e) => {
-          const newVal = parseFloat(e.target.value);
-          document.getElementById(`val-${key}`).textContent = newVal.toFixed(2);
-          window.Head.setParams({ [key]: newVal });
-          render();
-        });
-        group.appendChild(label);
-        group.appendChild(input);
-        container.appendChild(group);
+      const groups = {
+        'Head (Ball)': ['headWidth', 'headHeight', 'topShift', 'backShift'],
+        'Jawline': ['jawStart', 'jawLength', 'jawTilt', 'jawWidth'],
+        'Chin': ['chinHeight', 'chinFront', 'chinWidth', 'chinRound'],
+      };
+
+      const labels = {
+        headWidth: 'Ширина Головы',
+        headHeight: 'Высота Головы',
+        topShift: 'Вершина Головы',
+        backShift: 'Затылок Головы',
+        jawStart: 'Начало челюсти',
+        jawLength: 'Длина челюсти',
+        jawTilt: 'Наклон челюсти',
+        jawWidth: 'Ширина скулы',
+        chinHeight: 'Высота подбородка',
+        chinFront: 'Выступ подбородка',
+        chinWidth: 'Ширина подбородка',
+        chinRound: 'Скругление подбородка',
+      };
+
+      for (const [groupName, keys] of Object.entries(groups)) {
+        const groupEl = document.createElement('div');
+        groupEl.className = 'param-group-title';
+        groupEl.textContent = groupName;
+        container.appendChild(groupEl);
+
+        for (const key of keys) {
+          const defaultValue = params[key];
+          if (defaultValue === undefined) continue;
+
+          const group = document.createElement('div');
+          group.className = 'control-group';
+          const label = document.createElement('label');
+          label.innerHTML = `${labels[key] || key}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
+          
+          const input = document.createElement('input');
+          input.type = 'range';
+          
+          // Настройки диапазонов для новых ползунков
+          if (key === 'headWidth') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
+          else if (key === 'headHeight') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
+          else if (key === 'jawStart') { input.min = -60; input.max = 60; input.step = 1; }
+          else if (key === 'jawLength') { input.min = 0; input.max = 1.2; input.step = 0.01; }
+          else if (key === 'jawTilt') { input.min = -40; input.max = 70; input.step = 1; }
+          else if (key === 'jawWidth') { input.min = 0.2; input.max = 0.95; input.step = 0.01; }
+          else if (key === 'chinHeight') { input.min = 0.5; input.max = 1.5; input.step = 0.01; }
+          else if (key === 'chinFront') { input.min = 0.4; input.max = 1.4; input.step = 0.01; }
+          else if (key === 'chinWidth') { input.min = 0.03; input.max = 0.6; input.step = 0.01; }
+          else if (key === 'chinRound') { input.min = 0; input.max = 1; input.step = 0.01; }
+          else { input.min = -1; input.max = 1; input.step = 0.01; } // для topShift, backShift
+
+          input.value = defaultValue;
+          inputRefs[key] = input;
+          
+          input.addEventListener('input', (e) => {
+            const newVal = parseFloat(e.target.value);
+            document.getElementById(`val-${key}`).textContent = newVal.toFixed(2);
+            window.Head.setParams({ [key]: newVal });
+            render();
+          });
+          
+          group.appendChild(label);
+          group.appendChild(input);
+          container.appendChild(group);
+        }
       }
     }
 
