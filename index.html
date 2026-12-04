@@ -356,17 +356,16 @@
       </div>
 
       <div class="panel-section">
-        <div class="panel-title">🔄 Ракурс (Поворот 360°)</div>
-        <div class="control-group">
-          <label>Угол поворота: <span class="value-display" id="val-rotation">0°</span></label>
-          <input type="range" id="rotationSlider" min="-180" max="180" step="1" value="0">
-          <div class="view-slider-labels" style="margin-top: 8px;">
-            <span onclick="setRotation(-90)">Лево</span>
-            <span onclick="setRotation(-45)">3/4 Лево</span>
-            <span class="active" onclick="setRotation(0)">Анфас</span>
-            <span onclick="setRotation(45)">3/4 Право</span>
-            <span onclick="setRotation(90)">Право</span>
+        <div class="panel-title">🔄 Ракурс</div>
+        <div class="view-slider-container">
+          <div class="view-slider-labels">
+            <span id="lbl-view-0" onclick="setViewFromLabel(0)">Левый<br>профиль</span>
+            <span id="lbl-view-1" onclick="setViewFromLabel(1)">3/4<br>левый</span>
+            <span id="lbl-view-2" class="active" onclick="setViewFromLabel(2)">Анфас</span>
+            <span id="lbl-view-3" onclick="setViewFromLabel(3)">3/4<br>правый</span>
+            <span id="lbl-view-4" onclick="setViewFromLabel(4)">Правый<br>профиль</span>
           </div>
+          <input type="range" id="viewSlider" min="0" max="4" step="1" value="2">
         </div>
       </div>
 
@@ -418,24 +417,51 @@
 
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      // Обновленная структура параметров с непрерывным вращением
+      // Обновленная структура параметров по методу Лумиса
       const DEFAULT_PARAMS = {
-        rotation: 0,       // Угол поворота (-180 до 180)
-        cut: 1.00,         // Ширина головы (ваше значение)
-        top: 1.0,          // Высота макушки
-        back: 1.0,         // Выступ затылка
+        // Head (Ball) - Loomis style
+        cut: 1.00,       // Ширина головы (базовый множитель ширины)
+        top: 1.0,        // Высота макушки (масштаб верхней половины)
+        back: 1.0,       // Выступ затылка (масштаб глубины в профиль/3/4)
+        // Jawline
         jawStart: 0,
         jawLength: 0.35,
         jawTilt: 10,
-        jawWidth: 0.50,    // Ширина скул (ваше значение)
+        jawWidth: 0.50,
+        // Chin
         chinHeight: 1.0,
         chinFront: 0.85,
-        chinWidth: 0.03,   // Минимальное значение по умолчанию
+        chinWidth: 0.03, // Минимальное значение по умолчанию
         chinRound: 0.5,
       };
 
       const params = { ...DEFAULT_PARAMS };
+      
+      const PROFILE_JAW_LEFT = [
+        { id: 'P0', x: 264, y: 368 }, 
+        { id: 'P1', x: 268, y: 407 },
+        { id: 'P2', x: 229, y: 423 }, 
+        { id: 'P3', x: 272, y: 517 }, 
+        { id: 'P4', x: 385, y: 490 },
+        { id: 'P5', x: 397, y: 443 }  
+      ];
+
+      const PROFILE_JAW_RIGHT_3_4 = [
+        { id: 'P0', x: 315, y: 427 }, 
+        { id: 'P1', x: 342, y: 463 },
+        { id: 'P2', x: 472, y: 498 }, 
+        { id: 'P3', x: 534, y: 420 },
+        { id: 'P4', x: 526, y: 380 }  
+      ];
+
+      const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
+        id: p.id,
+        x: 800 - p.x,
+        y: p.y
+      }));
+
       let els = null;
+      let currentView = 'front';
 
       function ensureDom() {
         if (els) return els;
@@ -471,99 +497,202 @@
 
       function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-      // НОВАЯ ЛОГИКА: Непрерывная 3D-проекция на 2D плоскость
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
-        
-        // Базовые пропорции
+
+        // Базовые линии L0 (верх) и L3 (низ черепа) по пропорциям Лумиса
         const baseL0 = topY + 0 * headH;
-        const baseL3 = topY + 0.6 * headH;
+        const baseL3 = topY + 0.6 * headH; 
         const baseRy = (baseL3 - baseL0) / 2;
         const baseCy = (baseL0 + baseL3) / 2;
-        
-        // Применяем высоту макушки (масштабирует только верхнюю половину)
-        const l0 = baseCy - (baseRy * params.top);
-        const l3 = baseL3;
+
+        // 1. Высота макушки (top): масштабирует верхнюю половину относительно центра baseCy
+        let l0 = baseCy - (baseRy * params.top);
+        const l3 = baseL3; // Низ черепа фиксирован относительно базы
+
+        // Защита от схлопывания эллипса
+        if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
+          l0 = l3 - MIN_GAP_L0_L3 * headH;
+        }
+
+        // Пересчитываем реальный центр и вертикальный радиус
         const ry = (l3 - l0) / 2;
         const cy = (l0 + l3) / 2;
 
-        // Радиусы эллипсоида головы
-        const rx = ry * params.cut;
-        const rz = rx * params.back; // Глубина (выступ затылка)
+        // 2. Ширина головы (cut) и Выступ затылка (back)
+        let effectiveWidth = params.cut;
+        // В видах сбоку и 3/4 "Выступ затылка" добавляет глубину, визуально расширяя череп
+        if (currentView !== 'front') {
+          effectiveWidth = params.cut * params.back;
+        }
+        const rx = ry * effectiveWidth;
 
-        // Позиция подбородка
+        // 3. Подбородок и челюсть
         let l4 = topY + 0.8 * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
         if (l4 < l4Min) l4 = l4Min;
         if (l4 > l4Max) l4 = l4Max;
+        if (l4Min > l4Max) l4 = Math.max(l4Min, (l3 + bottomY) / 2);
 
-        // Математика 3D-поворота (ортографическая проекция)
-        const yawRad = (params.rotation * Math.PI) / 180;
-        const cosY = Math.cos(yawRad);
-        const sinY = Math.sin(yawRad);
+        let chinHalf = (params.chinWidth * headH) / 2;
+        const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
+        if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
 
-        // Функция проекции 3D точки (x, y, z) в 2D координаты экрана
-        // x: влево(-) / вправо(+), y: вверх(-) / вниз(+), z: назад(-) / вперед(+)
-        function project(x, y, z) {
-          const px = x * cosY - z * sinY; // Поворот вокруг оси Y
-          return { x: cx + px, y: cy + y };
+        const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
+        
+        const isFront = currentView === 'front';
+        const effectiveJawStart = isFront ? 0 : params.jawStart;
+        const effectiveJawTilt = isFront ? 10 : params.jawTilt;
+        
+        const attachRatio = clamp(effectiveJawStart, -0.98, 0.98);
+        const baseTheta = Math.asin(attachRatio) + (effectiveJawTilt * Math.PI / 180);
+        const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
+        const jawLen = Math.min(params.jawLength, maxJawLen);
+        const jawDY = jawLen * headH;
+
+        function getJawSide(sign) {
+          const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
+          const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
+          const attachY = cy + ry * Math.sin(theta);
+          
+          const angleX = attachX + sign * (params.jawWidth - 0.62) * rx * 2;
+          const angleY = attachY + jawDY;
+          
+          return {
+            attach: { x: attachX, y: attachY },
+            angle: { x: angleX, y: angleY },
+            chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 },
+          };
         }
 
-        // Параметры челюсти
-        const effectiveJawTilt = params.jawTilt * Math.PI / 180;
-        const attachRatio = clamp(params.jawStart, -0.98, 0.98);
-        const baseTheta = Math.asin(attachRatio) + effectiveJawTilt;
-
-        // --- Правая сторона (локальные 3D координаты относительно центра) ---
-        const xR_att = rx * Math.cos(baseTheta);
-        const yR_att = ry * Math.sin(baseTheta);
-        const zR_att = rz * Math.sin(baseTheta);
-
-        const jawW = params.jawWidth * rx;
-        const jawLenY = params.jawLength * headH;
-        const xR_ang = jawW;
-        const yR_ang = yR_att + jawLenY * Math.cos(effectiveJawTilt);
-        const zR_ang = zR_att - jawLenY * Math.sin(effectiveJawTilt) * 0.5;
-
-        const chinHalf = (params.chinWidth * headH) / 2;
-        const chinF = params.chinFront * rx; // Выступ подбородка относительно ширины
-        const xR_chi = chinHalf;
-        const yR_chi = l4 - cy;
-        const zR_chi = chinF;
-
-        // --- Левая сторона (зеркально по X) ---
-        const xL_att = -xR_att, yL_att = yR_att, zL_att = zR_att;
-        const xL_ang = -xR_ang, yL_ang = yR_ang, zL_ang = zR_ang;
-        const xL_chi = -xR_chi, yL_chi = yR_chi, zL_chi = zR_chi;
-
-        // Проекция всех точек на 2D холст
-        const pR_att = project(xR_att, yR_att, zR_att);
-        const pL_att = project(xL_att, yL_att, zL_att);
-        const pR_ang = project(xR_ang, yR_ang, zR_ang);
-        const pL_ang = project(xL_ang, yL_ang, zL_ang);
-        const pR_chi = project(xR_chi, yR_chi, zR_chi);
-        const pL_chi = project(xL_chi, yL_chi, zL_chi);
-        const pChiMid = project(0, yR_chi, zR_chi);
-
-        // Видимая ширина эллипса с учетом перспективного сжатия (foreshortening)
-        const visibleRx = Math.abs(rx * cosY) + Math.abs(rz * sinY);
-        
-        // Определяем, какая сторона ближе к зрителю для правильного порядка отрисовки
-        const isRightFront = sinY > 0;
-
+        const right = getJawSide(1), left = getJawSide(-1);
         return {
-          headH, topY, bottomY, cx, l0, l3, l4, cy, 
-          rx: visibleRx, ry, 
-          chinY: l4, 
-          jaw: { 
-            attachRight: pR_att, attachLeft: pL_att, 
-            angleRight: pR_ang, angleLeft: pL_ang, 
-            chinRight: pR_chi, chinLeft: pL_chi,
-            chinMid: pChiMid
-          },
-          isRightFront
+          headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry,
+          chinY: l4, chinLeftX, chinRightX,
+          jaw: { attachRight: right.attach, attachLeft: left.attach, angleRight: right.angle, angleLeft: left.angle, chinRight: right.chin, chinLeft: left.chin },
         };
+      }
+
+      function applyParamsToPoint(p, h, type) {
+        let newX = p.x;
+        let newY = p.y;
+
+        const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
+        const dyHeight = (params.chinHeight - DEFAULT_PARAMS.chinHeight) * 300;
+        const dxFront = (params.chinFront - DEFAULT_PARAMS.chinFront) * 200; 
+        const dxRound = (params.chinRound - DEFAULT_PARAMS.chinRound) * 100;
+
+        if (type === '3/4') {
+          if (p.id === 'P2') { 
+            newY += dyHeight;
+            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
+            newX += dxFront; 
+            newY += dxRound;
+          }
+        } else if (type === 'profile') {
+          if (p.id === 'P3') { 
+            newY += dyHeight;
+            newX += dxFront; 
+            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
+            newY += dxRound;
+          }
+        }
+
+        return { ...p, x: newX, y: newY };
+      }
+
+      function getProfilePoints(h) {
+        const isRight = currentView === 'right';
+        const centerX = 400; 
+
+        return PROFILE_JAW_LEFT.map(p => {
+          let targetX = p.x;
+          if (isRight) targetX = centerX + (centerX - p.x);
+
+          let modified = applyParamsToPoint({ id: p.id, x: targetX, y: p.y }, h, 'profile');
+
+          if (p.id === 'P0' || p.id === 'P5') {
+            const dx = modified.x - h.cx;
+            const dy = modified.y - h.cy;
+            const angle = Math.atan2(dy / h.ry, dx / h.rx);
+            return {
+              id: p.id,
+              x: h.cx + h.rx * Math.cos(angle),
+              y: h.cy + h.ry * Math.sin(angle)
+            };
+          }
+          return modified;
+        });
+      }
+
+      function getRight3QuarterPoints(h) {
+        return PROFILE_JAW_RIGHT_3_4.map(p => {
+          let modified = applyParamsToPoint(p, h, '3/4');
+
+          if (p.id === 'P0' || p.id === 'P4') {
+            const dx = modified.x - h.cx;
+            const dy = modified.y - h.cy;
+            const angle = Math.atan2(dy / h.ry, dx / h.rx);
+            return {
+              id: p.id,
+              x: h.cx + h.rx * Math.cos(angle),
+              y: h.cy + h.ry * Math.sin(angle)
+            };
+          }
+          return modified;
+        });
+      }
+
+      function getLeft3QuarterPoints(h) {
+        return PROFILE_JAW_LEFT_3_4.map(p => {
+          let modified = applyParamsToPoint(p, h, '3/4');
+
+          if (p.id === 'P0' || p.id === 'P4') {
+            const dx = modified.x - h.cx;
+            const dy = modified.y - h.cy;
+            const angle = Math.atan2(dy / h.ry, dx / h.rx);
+            return {
+              id: p.id,
+              x: h.cx + h.rx * Math.cos(angle),
+              y: h.cy + h.ry * Math.sin(angle)
+            };
+          }
+          return modified;
+        });
+      }
+
+      function drawHybridCurve(headGroup, pts) {
+        const p0 = pts[0];
+        const p1 = pts[1];
+        const p2 = pts[2];
+        const p3 = pts[3];
+        const p4 = pts[4];
+
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+        const cp3x = p2.x + (p3.x - p1.x) / 6;
+        const cp3y = p2.y + (p3.y - p1.y) / 6;
+        const cp4x = p3.x - (p4.x - p2.x) / 6;
+        const cp4y = p3.y - (p4.y - p2.y) / 6;
+
+        const d = `M ${p0.x} ${p0.y} ` +
+                  `L ${p1.x} ${p1.y} ` + 
+                  `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
+                  `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
+                  `L ${p4.x} ${p4.y}`;
+
+        headGroup.appendChild(svgEl('path', {
+          d: d,
+          fill: 'none',
+          stroke: '#1f2937',
+          'stroke-width': 3,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round'
+        }));
       }
 
       function drawGrid(h) {
@@ -581,55 +710,70 @@
           t.textContent = label;
           grid.appendChild(t);
         }
+
+        grid.appendChild(svgEl('line', { x1: h.cx, x2: h.cx, y1: h.topY, y2: h.bottomY, stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' }));
+
+        let pts = [];
+        if (currentView === 'front') {
+          const mR = h.headH * 0.012;
+          const points = [
+            { p: h.jaw.attachRight, color: '#2563eb' }, { p: h.jaw.attachLeft, color: '#2563eb' },
+            { p: h.jaw.angleRight, color: '#dc2626' }, { p: h.jaw.angleLeft, color: '#dc2626' },
+          ];
+          for (const { p, color } of points) {
+            grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: color, opacity: 0.85 }));
+            grid.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: mR, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.5 }));
+          }
+        } else if (currentView === 'left' || currentView === 'right') {
+          pts = getProfilePoints(h);
+        } else if (currentView === 'threeQuarterRight') {
+          pts = getRight3QuarterPoints(h);
+        } else if (currentView === 'threeQuarterLeft') {
+          pts = getLeft3QuarterPoints(h);
+        }
+
+        if (pts.length > 0) {
+          pts.forEach(pt => {
+            grid.appendChild(svgEl('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#f59e0b' }));
+            const t = svgEl('text', { x: pt.x + 6, y: pt.y - 6, 'font-size': 12, fill: '#d97706', 'font-family': 'monospace' });
+            t.textContent = pt.id;
+            grid.appendChild(t);
+          });
+        }
       }
 
       function drawHead(h) {
         const { headGroup } = els; clear(headGroup);
 
-        // 1. Основной эллипс черепа (с учетом сжатия при повороте)
-        headGroup.appendChild(svgEl('ellipse', { 
-          cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, 
-          fill: 'none', stroke: '#1f2937', 'stroke-width': 3 
-        }));
+        headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
-        // 2. Центральная направляющая
-        headGroup.appendChild(svgEl('line', { 
-          x1: h.cx, y1: h.l0, x2: h.cx, y2: h.l4, 
-          stroke: '#c0c4c9', 'stroke-width': 2, 'stroke-dasharray': '8 12' 
-        }));
-
-        const j = h.jaw;
-        const nearAttach = h.isRightFront ? j.attachRight : j.attachLeft;
-        const nearAngle = h.isRightFront ? j.angleRight : j.angleLeft;
-        const nearChin = h.isRightFront ? j.chinRight : j.chinLeft;
-        const farAttach = h.isRightFront ? j.attachLeft : j.attachRight;
-        const farAngle = h.isRightFront ? j.angleLeft : j.angleRight;
-        const farChin = h.isRightFront ? j.chinLeft : j.chinRight;
-
-        // 3. Линия челюсти (ближняя сторона - сплошная)
-        headGroup.appendChild(svgEl('polyline', { 
-          points: `${nearAttach.x},${nearAttach.y} ${nearAngle.x},${nearAngle.y} ${nearChin.x},${nearChin.y}`, 
-          fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' 
-        }));
-
-        // 4. Линия подбородка (соединяет ближнюю и дальнюю точки)
-        headGroup.appendChild(svgEl('line', { 
-          x1: nearChin.x, y1: nearChin.y, x2: farChin.x, y2: farChin.y, 
-          stroke: '#1f2937', 'stroke-width': 3 
-        }));
-
-        // 5. Дальняя сторона челюсти (пунктирная направляющая)
-        headGroup.appendChild(svgEl('polyline', { 
-          points: `${farAttach.x},${farAttach.y} ${farAngle.x},${farAngle.y}`, 
-          fill: 'none', stroke: '#9aa0a6', 'stroke-width': 2, 'stroke-dasharray': '4 4' 
-        }));
-        
-        // 6. Точки крепления (синие)
-        headGroup.appendChild(svgEl('circle', { cx: nearAttach.x, cy: nearAttach.y, r: 5, fill: '#2563eb' }));
-        headGroup.appendChild(svgEl('circle', { cx: farAttach.x, cy: farAttach.y, r: 4, fill: '#2563eb', opacity: 0.5 }));
-        
-        // 7. Точка дальнего подбородка (ориентир)
-        headGroup.appendChild(svgEl('circle', { cx: farChin.x, cy: farChin.y, r: 3, fill: '#9aa0a6' }));
+        if (currentView === 'front') {
+          headGroup.appendChild(svgEl('line', { x1: h.chinLeftX, y1: h.chinY, x2: h.chinRightX, y2: h.chinY, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
+          const r = h.jaw;
+          headGroup.appendChild(svgEl('polyline', { points: `${r.attachRight.x},${r.attachRight.y} ${r.angleRight.x},${r.angleRight.y} ${r.chinRight.x},${r.chinRight.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+          headGroup.appendChild(svgEl('polyline', { points: `${r.attachLeft.x},${r.attachLeft.y} ${r.angleLeft.x},${r.angleLeft.y} ${r.chinLeft.x},${r.chinLeft.y}`, fill: 'none', stroke: '#1f2937', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+        } 
+        else if (currentView === 'left' || currentView === 'right') {
+          const profilePts = getProfilePoints(h);
+          if (profilePts.length > 0) {
+            const pointsStr = profilePts.map(p => `${p.x},${p.y}`).join(' ');
+            headGroup.appendChild(svgEl('polyline', {
+              points: pointsStr,
+              fill: 'none',
+              stroke: '#1f2937',
+              'stroke-width': 3,
+              'stroke-linejoin': 'round'
+            }));
+          }
+        }
+        else if (currentView === 'threeQuarterRight') {
+          const pts = getRight3QuarterPoints(h);
+          if (pts.length > 0) drawHybridCurve(headGroup, pts);
+        }
+        else if (currentView === 'threeQuarterLeft') {
+          const pts = getLeft3QuarterPoints(h);
+          if (pts.length > 0) drawHybridCurve(headGroup, pts);
+        }
       }
 
       function update(geo) {
@@ -646,9 +790,13 @@
         if (!patch) return;
         for (const k in params) if (typeof patch[k] === 'number' && isFinite(patch[k])) params[k] = patch[k];
       }
-      function resetParams() { Object.assign(params, DEFAULT_PARAMS); }
+      function resetParams() { Object.assign(params, DEFAULT_PARAMS); currentView = 'front'; }
 
-      window.Head = { update, getParams, setParams, resetParams, DEFAULT_PARAMS, lastGeometry: null };
+      function applyPreset(presetName) {
+        currentView = presetName;
+      }
+
+      window.Head = { update, getParams, setParams, resetParams, applyPreset, DEFAULT_PARAMS, lastGeometry: null };
     })();
   </script>
 
@@ -804,21 +952,19 @@
       const params = window.Head.getParams();
 
       const groups = {
-        'Ракурс': ['rotation'],
         'Head (Ball)': ['cut', 'top', 'back'],
         'Jawline': ['jawStart', 'jawLength', 'jawTilt', 'jawWidth'],
         'Chin': ['chinHeight', 'chinFront', 'chinWidth', 'chinRound'],
       };
 
       const labels = {
-        rotation: 'Угол поворота',
         cut: 'Ширина головы',
         top: 'Высота макушки',
         back: 'Выступ затылка',
         jawStart: 'Начало челюсти',
         jawLength: 'Длина челюсти',
         jawTilt: 'Наклон челюсти',
-        jawWidth: 'Ширина скул',
+        jawWidth: 'Ширина скулы',
         chinHeight: 'Высота подбородка',
         chinFront: 'Выступ подбородка',
         chinWidth: 'Ширина подбородка',
@@ -838,13 +984,13 @@
           const group = document.createElement('div');
           group.className = 'control-group';
           const label = document.createElement('label');
-          label.innerHTML = `${labels[key] || key}: <span class="value-display" id="val-${key}">${key === 'rotation' ? defaultValue + '°' : defaultValue.toFixed(2)}</span>`;
+          label.innerHTML = `${labels[key] || key}: <span class="value-display" id="val-${key}">${defaultValue.toFixed(2)}</span>`;
           
           const input = document.createElement('input');
           input.type = 'range';
           
-          if (key === 'rotation') { input.min = -180; input.max = 180; input.step = 1; }
-          else if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
+          // Настройки диапазонов для новых ползунков (Loomis style)
+          if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
           else if (key === 'top') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'back') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'jawStart') { input.min = -60; input.max = 60; input.step = 1; }
@@ -861,7 +1007,7 @@
           
           input.addEventListener('input', (e) => {
             const newVal = parseFloat(e.target.value);
-            document.getElementById(`val-${key}`).textContent = key === 'rotation' ? `${newVal}°` : newVal.toFixed(2);
+            document.getElementById(`val-${key}`).textContent = newVal.toFixed(2);
             window.Head.setParams({ [key]: newVal });
             render();
           });
@@ -872,30 +1018,6 @@
         }
       }
     }
-
-    // Управление ползунком поворота
-    const rotationSlider = document.getElementById('rotationSlider');
-    rotationSlider.addEventListener('input', (e) => {
-      const val = parseInt(e.target.value, 10);
-      window.Head.setParams({ rotation: val });
-      document.getElementById('val-rotation').textContent = `${val}°`;
-      
-      // Обновляем активную метку
-      const labels = document.querySelectorAll('.view-slider-labels span');
-      labels.forEach(lbl => lbl.classList.remove('active'));
-      if (val <= -67) labels[0].classList.add('active');
-      else if (val <= -22) labels[1].classList.add('active');
-      else if (val <= 22) labels[2].classList.add('active');
-      else if (val <= 67) labels[3].classList.add('active');
-      else labels[4].classList.add('active');
-      
-      render();
-    });
-
-    window.setRotation = function(val) {
-      rotationSlider.value = val;
-      rotationSlider.dispatchEvent(new Event('input'));
-    };
 
     const bgState = { src: null, opacity: 0.5, scale: 1.0, x: 0, y: 0 };
     const bgImageEl = document.getElementById('bgImage');
@@ -941,21 +1063,52 @@
       updateBgTransform();
     });
 
+    const viewSlider = document.getElementById('viewSlider');
+    const labels = [
+      document.getElementById('lbl-view-0'),
+      document.getElementById('lbl-view-1'),
+      document.getElementById('lbl-view-2'),
+      document.getElementById('lbl-view-3'),
+      document.getElementById('lbl-view-4')
+    ];
+
+    function updateViewUI(val) {
+      labels.forEach((lbl, i) => {
+        lbl.classList.toggle('active', i === val);
+      });
+
+      const presetMap = ['left', 'threeQuarterLeft', 'front', 'threeQuarterRight', 'right'];
+      const viewName = presetMap[val];
+      window.Head.applyPreset(viewName);
+      
+      const newParams = window.Head.getParams();
+      for (const [key, value] of Object.entries(newParams)) {
+        if (inputRefs[key]) {
+          inputRefs[key].value = value;
+          document.getElementById(`val-${key}`).textContent = value.toFixed(2);
+        }
+      }
+      render();
+    }
+
+    viewSlider.addEventListener('input', (e) => {
+      updateViewUI(parseInt(e.target.value, 10));
+    });
+
+    window.setViewFromLabel = function(val) {
+      viewSlider.value = val;
+      updateViewUI(val);
+    };
+
     document.addEventListener('DOMContentLoaded', () => {
       if (!window.Head) { console.error('Модуль Head не инициализирован'); return; }
       createControls();
-      render();
+      updateViewUI(2);
 
       document.getElementById('resetBtn').addEventListener('click', () => {
+        viewSlider.value = 2;
         window.Head.resetParams();
-        // Сбрасываем все инпуты
-        for (const [key, input] of Object.entries(inputRefs)) {
-          const def = window.Head.DEFAULT_PARAMS[key];
-          input.value = def;
-          document.getElementById(`val-${key}`).textContent = key === 'rotation' ? `${def}°` : def.toFixed(2);
-        }
-        // Сбрасываем активную метку
-        window.setRotation(0);
+        updateViewUI(2);
       });
 
       document.getElementById('exportGeoBtn').addEventListener('click', () => {
