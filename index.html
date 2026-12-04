@@ -417,21 +417,17 @@
 
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      // Обновленная структура параметров по методу Лумиса
       const DEFAULT_PARAMS = {
-        // Head (Ball) - Loomis style
-        cut: 1.00,       // Ширина головы (базовый множитель ширины)
-        top: 1.0,        // Высота макушки (масштаб верхней половины)
-        back: 1.0,       // Выступ затылка (масштаб глубины в профиль/3/4)
-        // Jawline
+        cut: 1.0,
+        top: 1.0,
+        back: 1.0,
         jawStart: 0,
         jawLength: 0.35,
         jawTilt: 10,
         jawWidth: 0.50,
-        // Chin
         chinHeight: 1.0,
         chinFront: 0.85,
-        chinWidth: 0.03, // Минимальное значение по умолчанию
+        chinWidth: 0.03,
         chinRound: 0.5,
       };
 
@@ -500,34 +496,27 @@
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
-        // Базовые линии L0 (верх) и L3 (низ черепа) по пропорциям Лумиса
         const baseL0 = topY + 0 * headH;
         const baseL3 = topY + 0.6 * headH; 
         const baseRy = (baseL3 - baseL0) / 2;
         const baseCy = (baseL0 + baseL3) / 2;
 
-        // 1. Высота макушки (top): масштабирует верхнюю половину относительно центра baseCy
         let l0 = baseCy - (baseRy * params.top);
-        const l3 = baseL3; // Низ черепа фиксирован относительно базы
+        const l3 = baseL3;
 
-        // Защита от схлопывания эллипса
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
           l0 = l3 - MIN_GAP_L0_L3 * headH;
         }
 
-        // Пересчитываем реальный центр и вертикальный радиус
         const ry = (l3 - l0) / 2;
         const cy = (l0 + l3) / 2;
 
-        // 2. Ширина головы (cut) и Выступ затылка (back)
         let effectiveWidth = params.cut;
-        // В видах сбоку и 3/4 "Выступ затылка" добавляет глубину, визуально расширяя череп
         if (currentView !== 'front') {
           effectiveWidth = params.cut * params.back;
         }
         const rx = ry * effectiveWidth;
 
-        // 3. Подбородок и челюсть
         let l4 = topY + 0.8 * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
@@ -569,8 +558,41 @@
         const right = getJawSide(1), left = getJawSide(-1);
         return {
           headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry,
-          chinY: l4, chinLeftX, chinRightX,
+          chinY: l4, chinLeftX, chinRightX, chinHalf,
           jaw: { attachRight: right.attach, attachLeft: left.attach, angleRight: right.angle, angleLeft: left.angle, chinRight: right.chin, chinLeft: left.chin },
+        };
+      }
+
+      // НОВАЯ ФУНКЦИЯ: Вычисление подбородка для 3/4 по анфасной логике с перспективой
+      function computeChin3Quarter(h, isRight) {
+        const chinHalf = h.chinHalf;
+        const chinY = h.l4;
+        
+        // Перспективные коэффициенты для 3/4
+        const perspectiveNear = 1.0;   // ближняя сторона — полная ширина
+        const perspectiveFar = 0.55;   // дальняя сторона — сжата
+        
+        // Смещение центра подбородка в сторону видимой части
+        const chinOffsetX = h.rx * 0.12;
+        
+        // Выступ подбородка влияет на наклон (смещение по Y)
+        const chinFrontOffset = (params.chinFront - 0.85) * 80;
+        
+        let chinNearX, chinFarX;
+        
+        if (isRight) {
+          // Правый 3/4: правая сторона ближняя, левая дальняя
+          chinNearX = h.cx + chinOffsetX + chinHalf * perspectiveNear;
+          chinFarX = h.cx + chinOffsetX - chinHalf * perspectiveFar;
+        } else {
+          // Левый 3/4: левая сторона ближняя, правая дальняя
+          chinNearX = h.cx - chinOffsetX - chinHalf * perspectiveNear;
+          chinFarX = h.cx - chinOffsetX + chinHalf * perspectiveFar;
+        }
+        
+        return {
+          near: { x: chinNearX, y: chinY + chinFrontOffset },
+          far: { x: chinFarX, y: chinY + chinFrontOffset }
         };
       }
 
@@ -590,6 +612,7 @@
             newX += dxFront; 
             newY += dxRound;
           }
+          // P3 больше не модифицируется здесь — он вычисляется отдельно
         } else if (type === 'profile') {
           if (p.id === 'P3') { 
             newY += dyHeight;
@@ -627,8 +650,20 @@
       }
 
       function getRight3QuarterPoints(h) {
+        // Вычисляем подбородок по анфасной логике
+        const chin3Q = computeChin3Quarter(h, true);
+        
         return PROFILE_JAW_RIGHT_3_4.map(p => {
           let modified = applyParamsToPoint(p, h, '3/4');
+
+          // Заменяем P3 на вычисленную точку подбородка (ближнюю сторону)
+          if (p.id === 'P3') {
+            return {
+              id: 'P3',
+              x: chin3Q.near.x,
+              y: chin3Q.near.y
+            };
+          }
 
           if (p.id === 'P0' || p.id === 'P4') {
             const dx = modified.x - h.cx;
@@ -645,8 +680,20 @@
       }
 
       function getLeft3QuarterPoints(h) {
+        // Вычисляем подбородок по анфасной логике
+        const chin3Q = computeChin3Quarter(h, false);
+        
         return PROFILE_JAW_LEFT_3_4.map(p => {
           let modified = applyParamsToPoint(p, h, '3/4');
+
+          // Заменяем P3 на вычисленную точку подбородка (ближнюю сторону)
+          if (p.id === 'P3') {
+            return {
+              id: 'P3',
+              x: chin3Q.near.x,
+              y: chin3Q.near.y
+            };
+          }
 
           if (p.id === 'P0' || p.id === 'P4') {
             const dx = modified.x - h.cx;
@@ -989,7 +1036,6 @@
           const input = document.createElement('input');
           input.type = 'range';
           
-          // Настройки диапазонов для новых ползунков (Loomis style)
           if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
           else if (key === 'top') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'back') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
