@@ -417,21 +417,19 @@
 
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      // Обновленная структура параметров по методу Лумиса
       const DEFAULT_PARAMS = {
-        // Head (Ball) - Loomis style
-        cut: 1.00,       // Ширина головы (базовый множитель ширины)
-        top: 1.0,        // Высота макушки (масштаб верхней половины)
-        back: 1.0,       // Выступ затылка (масштаб глубины в профиль/3/4)
-        // Jawline
+        cut: 1.0,
+        top: 1.0,
+        back: 1.0,
+        headTilt: 0,
+        chinTilt: 0,
         jawStart: 0,
         jawLength: 0.35,
         jawTilt: 10,
         jawWidth: 0.50,
-        // Chin
         chinHeight: 1.0,
         chinFront: 0.85,
-        chinWidth: 0.03, // Минимальное значение по умолчанию
+        chinWidth: 0.03,
         chinRound: 0.5,
       };
 
@@ -497,37 +495,42 @@
 
       function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
+      function rotatePoint(x, y, cx, cy, angle) {
+        const rad = angle * Math.PI / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const dx = x - cx;
+        const dy = y - cy;
+        return {
+          x: cx + dx * cos - dy * sin,
+          y: cy + dx * sin + dy * cos
+        };
+      }
+
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
-        // Базовые линии L0 (верх) и L3 (низ черепа) по пропорциям Лумиса
         const baseL0 = topY + 0 * headH;
         const baseL3 = topY + 0.6 * headH; 
         const baseRy = (baseL3 - baseL0) / 2;
         const baseCy = (baseL0 + baseL3) / 2;
 
-        // 1. Высота макушки (top): масштабирует верхнюю половину относительно центра baseCy
         let l0 = baseCy - (baseRy * params.top);
-        const l3 = baseL3; // Низ черепа фиксирован относительно базы
+        const l3 = baseL3;
 
-        // Защита от схлопывания эллипса
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
           l0 = l3 - MIN_GAP_L0_L3 * headH;
         }
 
-        // Пересчитываем реальный центр и вертикальный радиус
         const ry = (l3 - l0) / 2;
         const cy = (l0 + l3) / 2;
 
-        // 2. Ширина головы (cut) и Выступ затылка (back)
         let effectiveWidth = params.cut;
-        // В видах сбоку и 3/4 "Выступ затылка" добавляет глубину, визуально расширяя череп
         if (currentView !== 'front') {
           effectiveWidth = params.cut * params.back;
         }
         const rx = ry * effectiveWidth;
 
-        // 3. Подбородок и челюсть
         let l4 = topY + 0.8 * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
@@ -539,7 +542,7 @@
         const chinHalfMax = Math.max(rx * 1.1, headH * 0.05);
         if (chinHalf > chinHalfMax) chinHalf = chinHalfMax;
 
-        const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
+        let chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
         
         const isFront = currentView === 'front';
         const effectiveJawStart = isFront ? 0 : params.jawStart;
@@ -553,24 +556,64 @@
 
         function getJawSide(sign) {
           const theta = sign === 1 ? baseTheta : Math.PI - baseTheta;
-          const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
-          const attachY = cy + ry * Math.sin(theta);
+          let attachX = cx + sign * rx * Math.abs(Math.cos(theta));
+          let attachY = cy + ry * Math.sin(theta);
           
-          const angleX = attachX + sign * (params.jawWidth - 0.62) * rx * 2;
-          const angleY = attachY + jawDY;
+          let angleX = attachX + sign * (params.jawWidth - 0.62) * rx * 2;
+          let angleY = attachY + jawDY;
+          
+          let chinX = sign === 1 ? chinRightX : chinLeftX;
+          let chinY = l4;
+
+          if (params.chinTilt !== 0) {
+            const chinPivot = { x: cx, y: l3 };
+            const rotatedChin = rotatePoint(chinX, chinY, chinPivot.x, chinPivot.y, params.chinTilt * sign);
+            chinX = rotatedChin.x;
+            chinY = rotatedChin.y;
+
+            const rotatedAngle = rotatePoint(angleX, angleY, chinPivot.x, chinPivot.y, params.chinTilt * sign * 0.5);
+            angleX = rotatedAngle.x;
+            angleY = rotatedAngle.y;
+          }
           
           return {
             attach: { x: attachX, y: attachY },
             angle: { x: angleX, y: angleY },
-            chin: { x: sign === 1 ? chinRightX : chinLeftX, y: l4 },
+            chin: { x: chinX, y: chinY },
           };
         }
 
         const right = getJawSide(1), left = getJawSide(-1);
+        
+        let finalCx = cx, finalCy = cy, finalL0 = l0, finalL3 = l3, finalL4 = l4;
+        let finalRx = rx, finalRy = ry;
+        let finalChinLeftX = chinLeftX, finalChinRightX = chinRightX, finalChinY = l4;
+
+        if (params.headTilt !== 0) {
+          const pivot = { x: cx, y: cy };
+          
+          const rotatedL0 = rotatePoint(cx, l0, pivot.x, pivot.y, params.headTilt);
+          finalL0 = rotatedL0.y;
+          
+          const rotatedL3 = rotatePoint(cx, l3, pivot.x, pivot.y, params.headTilt);
+          finalL3 = rotatedL3.y;
+          
+          const rotatedL4 = rotatePoint(cx, l4, pivot.x, pivot.y, params.headTilt);
+          finalL4 = rotatedL4.y;
+          
+          const rotatedChinLeft = rotatePoint(chinLeftX, l4, pivot.x, pivot.y, params.headTilt);
+          finalChinLeftX = rotatedChinLeft.x;
+          finalChinY = rotatedChinLeft.y;
+          
+          const rotatedChinRight = rotatePoint(chinRightX, l4, pivot.x, pivot.y, params.headTilt);
+          finalChinRightX = rotatedChinRight.x;
+        }
+
         return {
-          headH, topY, bottomY, cx, l0, l3, l4, cy, rx, ry,
-          chinY: l4, chinLeftX, chinRightX,
+          headH, topY, bottomY, cx: finalCx, l0: finalL0, l3: finalL3, l4: finalL4, cy: finalCy, rx: finalRx, ry: finalRy,
+          chinY: finalChinY, chinLeftX: finalChinLeftX, chinRightX: finalChinRightX,
           jaw: { attachRight: right.attach, attachLeft: left.attach, angleRight: right.angle, angleLeft: left.angle, chinRight: right.chin, chinLeft: left.chin },
+          headTilt: params.headTilt,
         };
       }
 
@@ -744,6 +787,12 @@
 
       function drawHead(h) {
         const { headGroup } = els; clear(headGroup);
+
+        if (h.headTilt !== 0) {
+          headGroup.setAttribute('transform', `rotate(${h.headTilt} ${h.cx} ${h.cy})`);
+        } else {
+          headGroup.removeAttribute('transform');
+        }
 
         headGroup.appendChild(svgEl('ellipse', { cx: h.cx, cy: h.cy, rx: h.rx, ry: h.ry, fill: 'none', stroke: '#1f2937', 'stroke-width': 3 }));
 
@@ -952,7 +1001,7 @@
       const params = window.Head.getParams();
 
       const groups = {
-        'Head (Ball)': ['cut', 'top', 'back'],
+        'Head (Ball)': ['cut', 'top', 'back', 'headTilt', 'chinTilt'],
         'Jawline': ['jawStart', 'jawLength', 'jawTilt', 'jawWidth'],
         'Chin': ['chinHeight', 'chinFront', 'chinWidth', 'chinRound'],
       };
@@ -961,10 +1010,12 @@
         cut: 'Ширина головы',
         top: 'Высота макушки',
         back: 'Выступ затылка',
+        headTilt: 'Наклон головы',
+        chinTilt: 'Наклон подбородка',
         jawStart: 'Начало челюсти',
         jawLength: 'Длина челюсти',
         jawTilt: 'Наклон челюсти',
-        jawWidth: 'Ширина скулы',
+        jawWidth: 'Ширина скул',
         chinHeight: 'Высота подбородка',
         chinFront: 'Выступ подбородка',
         chinWidth: 'Ширина подбородка',
@@ -989,10 +1040,11 @@
           const input = document.createElement('input');
           input.type = 'range';
           
-          // Настройки диапазонов для новых ползунков (Loomis style)
           if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
           else if (key === 'top') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'back') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
+          else if (key === 'headTilt') { input.min = -45; input.max = 45; input.step = 1; }
+          else if (key === 'chinTilt') { input.min = -30; input.max = 30; input.step = 1; }
           else if (key === 'jawStart') { input.min = -60; input.max = 60; input.step = 1; }
           else if (key === 'jawLength') { input.min = 0; input.max = 1.2; input.step = 0.01; }
           else if (key === 'jawTilt') { input.min = -40; input.max = 70; input.step = 1; }
