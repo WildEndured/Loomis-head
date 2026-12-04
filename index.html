@@ -442,12 +442,14 @@
         { id: 'P5', x: 397, y: 443 }  
       ];
 
+      // Обновлённый массив для 3/4: 6 точек вместо 5
       const PROFILE_JAW_RIGHT_3_4 = [
-        { id: 'P0', x: 315, y: 427 }, 
-        { id: 'P1', x: 342, y: 463 },
-        { id: 'P2', x: 472, y: 498 }, 
-        { id: 'P3', x: 534, y: 420 },
-        { id: 'P4', x: 526, y: 380 }  
+        { id: 'P0', x: 315, y: 427 },       // прикрепление (дальняя сторона)
+        { id: 'P1', x: 342, y: 463 },       // скула
+        { id: 'P2', x: 472, y: 498 },       // угол челюсти
+        { id: 'P3_near', x: 480, y: 520 },  // ближний край подбородка
+        { id: 'P3_far', x: 420, y: 520 },   // дальний край подбородка (сжато перспективой)
+        { id: 'P4', x: 526, y: 380 }        // передняя точка сферы
       ];
 
       const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
@@ -563,39 +565,6 @@
         };
       }
 
-      // НОВАЯ ФУНКЦИЯ: Вычисление подбородка для 3/4 по анфасной логике с перспективой
-      function computeChin3Quarter(h, isRight) {
-        const chinHalf = h.chinHalf;
-        const chinY = h.l4;
-        
-        // Перспективные коэффициенты для 3/4
-        const perspectiveNear = 1.0;   // ближняя сторона — полная ширина
-        const perspectiveFar = 0.55;   // дальняя сторона — сжата
-        
-        // Смещение центра подбородка в сторону видимой части
-        const chinOffsetX = h.rx * 0.12;
-        
-        // Выступ подбородка влияет на наклон (смещение по Y)
-        const chinFrontOffset = (params.chinFront - 0.85) * 80;
-        
-        let chinNearX, chinFarX;
-        
-        if (isRight) {
-          // Правый 3/4: правая сторона ближняя, левая дальняя
-          chinNearX = h.cx + chinOffsetX + chinHalf * perspectiveNear;
-          chinFarX = h.cx + chinOffsetX - chinHalf * perspectiveFar;
-        } else {
-          // Левый 3/4: левая сторона ближняя, правая дальняя
-          chinNearX = h.cx - chinOffsetX - chinHalf * perspectiveNear;
-          chinFarX = h.cx - chinOffsetX + chinHalf * perspectiveFar;
-        }
-        
-        return {
-          near: { x: chinNearX, y: chinY + chinFrontOffset },
-          far: { x: chinFarX, y: chinY + chinFrontOffset }
-        };
-      }
-
       function applyParamsToPoint(p, h, type) {
         let newX = p.x;
         let newY = p.y;
@@ -612,7 +581,15 @@
             newX += dxFront; 
             newY += dxRound;
           }
-          // P3 больше не модифицируется здесь — он вычисляется отдельно
+          // Новые точки подбородка
+          if (p.id === 'P3_near') {
+            newY = h.chinY;
+            newX = h.cx + h.chinHalf * 0.85; // Ближний край — видимая ширина
+          }
+          if (p.id === 'P3_far') {
+            newY = h.chinY;
+            newX = h.cx + h.chinHalf * 0.35; // Дальний край — сжато перспективой
+          }
         } else if (type === 'profile') {
           if (p.id === 'P3') { 
             newY += dyHeight;
@@ -650,20 +627,8 @@
       }
 
       function getRight3QuarterPoints(h) {
-        // Вычисляем подбородок по анфасной логике
-        const chin3Q = computeChin3Quarter(h, true);
-        
         return PROFILE_JAW_RIGHT_3_4.map(p => {
           let modified = applyParamsToPoint(p, h, '3/4');
-
-          // Заменяем P3 на вычисленную точку подбородка (ближнюю сторону)
-          if (p.id === 'P3') {
-            return {
-              id: 'P3',
-              x: chin3Q.near.x,
-              y: chin3Q.near.y
-            };
-          }
 
           if (p.id === 'P0' || p.id === 'P4') {
             const dx = modified.x - h.cx;
@@ -680,20 +645,8 @@
       }
 
       function getLeft3QuarterPoints(h) {
-        // Вычисляем подбородок по анфасной логике
-        const chin3Q = computeChin3Quarter(h, false);
-        
         return PROFILE_JAW_LEFT_3_4.map(p => {
           let modified = applyParamsToPoint(p, h, '3/4');
-
-          // Заменяем P3 на вычисленную точку подбородка (ближнюю сторону)
-          if (p.id === 'P3') {
-            return {
-              id: 'P3',
-              x: chin3Q.near.x,
-              y: chin3Q.near.y
-            };
-          }
 
           if (p.id === 'P0' || p.id === 'P4') {
             const dx = modified.x - h.cx;
@@ -709,28 +662,42 @@
         });
       }
 
+      // Обновлённая функция для 6 точек
       function drawHybridCurve(headGroup, pts) {
         const p0 = pts[0];
         const p1 = pts[1];
         const p2 = pts[2];
-        const p3 = pts[3];
-        const p4 = pts[4];
+        const p3_near = pts[3];
+        const p3_far = pts[4];
+        const p4 = pts[5];
 
+        // Касательные для Catmull-Rom
         const cp1x = p1.x + (p2.x - p0.x) / 6;
         const cp1y = p1.y + (p2.y - p0.y) / 6;
-        const cp2x = p2.x - (p3.x - p1.x) / 6;
-        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        const cp2x = p2.x - (p3_near.x - p1.x) / 6;
+        const cp2y = p2.y - (p3_near.y - p1.y) / 6;
 
-        const cp3x = p2.x + (p3.x - p1.x) / 6;
-        const cp3y = p2.y + (p3.y - p1.y) / 6;
-        const cp4x = p3.x - (p4.x - p2.x) / 6;
-        const cp4y = p3.y - (p4.y - p2.y) / 6;
+        const cp3x = p2.x + (p3_near.x - p1.x) / 6;
+        const cp3y = p2.y + (p3_near.y - p1.y) / 6;
+        const cp4x = p3_near.x - (p3_far.x - p2.x) / 6;
+        const cp4y = p3_near.y - (p3_far.y - p2.y) / 6;
+
+        const cp5x = p3_near.x + (p3_far.x - p2.x) / 6;
+        const cp5y = p3_near.y + (p3_far.y - p2.y) / 6;
+        const cp6x = p3_far.x - (p4.x - p3_near.x) / 6;
+        const cp6y = p3_far.y - (p4.y - p3_near.y) / 6;
+
+        const cp7x = p3_far.x + (p4.x - p3_near.x) / 6;
+        const cp7y = p3_far.y + (p4.y - p3_near.y) / 6;
+        const cp8x = p4.x - (p4.x - p3_far.x) / 6;
+        const cp8y = p4.y - (p4.y - p3_far.y) / 6;
 
         const d = `M ${p0.x} ${p0.y} ` +
                   `L ${p1.x} ${p1.y} ` + 
                   `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
-                  `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
-                  `L ${p4.x} ${p4.y}`;
+                  `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3_near.x} ${p3_near.y} ` +
+                  `C ${cp5x} ${cp5y}, ${cp6x} ${cp6y}, ${p3_far.x} ${p3_far.y} ` +
+                  `C ${cp7x} ${cp7y}, ${cp8x} ${cp8y}, ${p4.x} ${p4.y}`;
 
         headGroup.appendChild(svgEl('path', {
           d: d,
