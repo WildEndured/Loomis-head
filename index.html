@@ -513,10 +513,8 @@
 
         // 3. Выступ затылка (back) — работает в профиле и 3/4, в анфасе отключен
         if (currentView === 'left') {
-           // В левом профиле back сдвигает правую половину (увеличивает x)
            effectiveWidth *= (1 + (params.back - 1) * 0.5); 
         } else if (currentView === 'right') {
-           // В правом профиле back сдвигает левую половину (увеличивает -x)
            effectiveWidth *= (1 + (params.back - 1) * 0.5);
         } else if (currentView === 'threeQuarterLeft' || currentView === 'threeQuarterRight') {
            effectiveWidth *= params.back;
@@ -555,7 +553,7 @@
            // В 3/4 Start работает, Length работает, Tilt работает, Width работает
         }
 
-        const attachRatio = clamp(effectiveJawStart / 60, -0.98, 0.98); // Примерная нормализация
+        const attachRatio = clamp(effectiveJawStart / 60, -0.98, 0.98);
         const baseTheta = Math.asin(attachRatio) + (effectiveJawTilt * Math.PI / 180);
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
         const jawLen = Math.min(params.jawLength, maxJawLen);
@@ -570,7 +568,6 @@
           let angleY = attachY + jawDY;
           
           if (isFront) {
-             // Для анфаса немного иначе, чтобы соответствовало старому коду
              angleX = attachX + sign * (effectiveJawWidth - 0.62) * rx * 2;
           }
 
@@ -598,11 +595,10 @@
         const dxFront = (params.chinFront - DEFAULT_PARAMS.chinFront) * 200; 
         const dxRound = (params.chinRound - DEFAULT_PARAMS.chinRound) * 100;
 
-        // Дополнительные смещения для 3/4
-        const dxJawStart = (params.jawStart / 60) * 50; // Смещение P0/P4 по X
-        const dyJawLength = (params.jawLength - DEFAULT_PARAMS.jawLength) * 200; // Смещение P1/P3 по Y
-        const dxJawWidth = (params.jawWidth - DEFAULT_PARAMS.jawWidth) * 200; // Смещение P1/P3 по X
-        const tiltRad = (params.jawTilt - DEFAULT_PARAMS.jawTilt) * Math.PI / 180; // Наклон
+        const dxJawStart = (params.jawStart / 60) * 50; 
+        const dyJawLength = (params.jawLength - DEFAULT_PARAMS.jawLength) * 200; 
+        const dxJawWidth = (params.jawWidth - DEFAULT_PARAMS.jawWidth) * 200; 
+        const tiltRad = (params.jawTilt - DEFAULT_PARAMS.jawTilt) * Math.PI / 180; 
 
         if (type === '3/4') {
           if (p.id === 'P0' || p.id === 'P4') {
@@ -611,25 +607,26 @@
           if (p.id === 'P1' || p.id === 'P3') {
              newX += dxJawWidth;
              newY += dyJawLength;
-             // Наклон относительно центра
              newY += Math.sin(tiltRad) * 50;
           }
           if (p.id === 'P2L') {
-            newY += dyHeight;
+            // ✅ Привязка к L4: базовая Y = h.l4
+            newY = h.l4 + dyHeight;
             newX -= chinWidthOffset * 0.5;
             newX += dxFront;
             newY += dxRound; 
           } else if (p.id === 'P2R') {
-            newY += dyHeight;
+            // ✅ Привязка к L4: базовая Y = h.l4
+            newY = h.l4 + dyHeight;
             newX += chinWidthOffset * 0.5;
             newX += dxFront;
             newY += dxRound;
           }
         } else if (type === 'profile') {
-          // В профиле Width не работает
           if (p.id === 'P3') { 
-            newY += dyHeight;
-            // dxFront и dxRound отключены
+            // ✅ Привязка к L4: базовая Y = h.l4
+            newY = h.l4 + dyHeight;
+            // В профиле Width, Front, Round отключены
           }
           if (p.id === 'P4') {
             newY += dyJawLength;
