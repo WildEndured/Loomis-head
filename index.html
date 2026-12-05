@@ -417,22 +417,10 @@
 
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
-      // Обновленная структура параметров по методу Лумиса
       const DEFAULT_PARAMS = {
-        // Head (Ball) - Loomis style
-        cut: 1.00,       // Ширина головы (базовый множитель ширины)
-        top: 1.0,        // Высота макушки (масштаб верхней половины)
-        back: 1.0,       // Выступ затылка (масштаб глубины в профиль/3/4)
-        // Jawline
-        jawStart: 0,
-        jawLength: 0.35,
-        jawTilt: 10,
-        jawWidth: 0.50,
-        // Chin
-        chinHeight: 1.0,
-        chinFront: 0.85,
-        chinWidth: 0.03, // Минимальное значение по умолчанию
-        chinRound: 0.5,
+        cut: 1.00, top: 1.0, back: 1.0,
+        jawStart: 0, jawLength: 0.35, jawTilt: 10, jawWidth: 0.50,
+        chinHeight: 1.0, chinFront: 0.85, chinWidth: 0.03, chinRound: 0.5,
       };
 
       const params = { ...DEFAULT_PARAMS };
@@ -449,13 +437,14 @@
       const PROFILE_JAW_RIGHT_3_4 = [
         { id: 'P0', x: 315, y: 427 }, 
         { id: 'P1', x: 342, y: 463 },
-        { id: 'P2', x: 472, y: 498 }, 
+        { id: 'P2L', x: 472, y: 498 },
+        { id: 'P2R', x: 472, y: 498 },
         { id: 'P3', x: 534, y: 420 },
         { id: 'P4', x: 526, y: 380 }  
       ];
 
       const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
-        id: p.id,
+        id: p.id === 'P2L' ? 'P2R' : (p.id === 'P2R' ? 'P2L' : p.id),
         x: 800 - p.x,
         y: p.y
       }));
@@ -500,34 +489,42 @@
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
-        // Базовые линии L0 (верх) и L3 (низ черепа) по пропорциям Лумиса
         const baseL0 = topY + 0 * headH;
         const baseL3 = topY + 0.6 * headH; 
         const baseRy = (baseL3 - baseL0) / 2;
         const baseCy = (baseL0 + baseL3) / 2;
 
-        // 1. Высота макушки (top): масштабирует верхнюю половину относительно центра baseCy
+        // 1. Высота макушки (top) — меняет только верхнюю половину
         let l0 = baseCy - (baseRy * params.top);
-        const l3 = baseL3; // Низ черепа фиксирован относительно базы
-
-        // Защита от схлопывания эллипса
+        const l3 = baseL3; 
+        
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
           l0 = l3 - MIN_GAP_L0_L3 * headH;
         }
 
-        // Пересчитываем реальный центр и вертикальный радиус
         const ry = (l3 - l0) / 2;
         const cy = (l0 + l3) / 2;
 
-        // 2. Ширина головы (cut) и Выступ затылка (back)
+        // 2. Ширина головы (cut) — работает везде, но в профиле отключена
         let effectiveWidth = params.cut;
-        // В видах сбоку и 3/4 "Выступ затылка" добавляет глубину, визуально расширяя череп
-        if (currentView !== 'front') {
-          effectiveWidth = params.cut * params.back;
+        if (currentView === 'left' || currentView === 'right') {
+          effectiveWidth = 1.0; // Профиль — круг ровный
         }
+
+        // 3. Выступ затылка (back) — работает в профиле и 3/4, в анфасе отключен
+        if (currentView === 'left') {
+           // В левом профиле back сдвигает правую половину (увеличивает x)
+           effectiveWidth *= (1 + (params.back - 1) * 0.5); 
+        } else if (currentView === 'right') {
+           // В правом профиле back сдвигает левую половину (увеличивает -x)
+           effectiveWidth *= (1 + (params.back - 1) * 0.5);
+        } else if (currentView === 'threeQuarterLeft' || currentView === 'threeQuarterRight') {
+           effectiveWidth *= params.back;
+        }
+
         const rx = ry * effectiveWidth;
 
-        // 3. Подбородок и челюсть
+        // 4. Линия L4 (подбородок)
         let l4 = topY + 0.8 * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
@@ -541,11 +538,24 @@
 
         const chinLeftX = cx - chinHalf, chinRightX = cx + chinHalf;
         
+        // Челюсть
         const isFront = currentView === 'front';
-        const effectiveJawStart = isFront ? 0 : params.jawStart;
-        const effectiveJawTilt = isFront ? 10 : params.jawTilt;
-        
-        const attachRatio = clamp(effectiveJawStart, -0.98, 0.98);
+        const isProfile = currentView === 'left' || currentView === 'right';
+
+        let effectiveJawStart = params.jawStart;
+        let effectiveJawTilt = params.jawTilt;
+        let effectiveJawWidth = params.jawWidth;
+
+        if (isFront) {
+           // В анфасе Start работает, Tilt работает, Width работает
+        } else if (isProfile) {
+           // В профиле Start работает, Length работает, Tilt работает, Width отключена
+           effectiveJawWidth = DEFAULT_PARAMS.jawWidth; 
+        } else {
+           // В 3/4 Start работает, Length работает, Tilt работает, Width работает
+        }
+
+        const attachRatio = clamp(effectiveJawStart / 60, -0.98, 0.98); // Примерная нормализация
         const baseTheta = Math.asin(attachRatio) + (effectiveJawTilt * Math.PI / 180);
         const maxJawLen = Math.max(0, (l4 - cy) / headH - 0.05);
         const jawLen = Math.min(params.jawLength, maxJawLen);
@@ -556,9 +566,14 @@
           const attachX = cx + sign * rx * Math.abs(Math.cos(theta));
           const attachY = cy + ry * Math.sin(theta);
           
-          const angleX = attachX + sign * (params.jawWidth - 0.62) * rx * 2;
-          const angleY = attachY + jawDY;
+          let angleX = attachX + sign * (effectiveJawWidth - 0.5) * rx * 2;
+          let angleY = attachY + jawDY;
           
+          if (isFront) {
+             // Для анфаса немного иначе, чтобы соответствовало старому коду
+             angleX = attachX + sign * (effectiveJawWidth - 0.62) * rx * 2;
+          }
+
           return {
             attach: { x: attachX, y: attachY },
             angle: { x: angleX, y: angleY },
@@ -578,24 +593,47 @@
         let newX = p.x;
         let newY = p.y;
 
-        const dxWidth = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
+        const chinWidthOffset = (params.chinWidth - DEFAULT_PARAMS.chinWidth) * 300;
         const dyHeight = (params.chinHeight - DEFAULT_PARAMS.chinHeight) * 300;
         const dxFront = (params.chinFront - DEFAULT_PARAMS.chinFront) * 200; 
         const dxRound = (params.chinRound - DEFAULT_PARAMS.chinRound) * 100;
 
+        // Дополнительные смещения для 3/4
+        const dxJawStart = (params.jawStart / 60) * 50; // Смещение P0/P4 по X
+        const dyJawLength = (params.jawLength - DEFAULT_PARAMS.jawLength) * 200; // Смещение P1/P3 по Y
+        const dxJawWidth = (params.jawWidth - DEFAULT_PARAMS.jawWidth) * 200; // Смещение P1/P3 по X
+        const tiltRad = (params.jawTilt - DEFAULT_PARAMS.jawTilt) * Math.PI / 180; // Наклон
+
         if (type === '3/4') {
-          if (p.id === 'P2') { 
+          if (p.id === 'P0' || p.id === 'P4') {
+             newX += dxJawStart;
+          }
+          if (p.id === 'P1' || p.id === 'P3') {
+             newX += dxJawWidth;
+             newY += dyJawLength;
+             // Наклон относительно центра
+             newY += Math.sin(tiltRad) * 50;
+          }
+          if (p.id === 'P2L') {
             newY += dyHeight;
-            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
-            newX += dxFront; 
+            newX -= chinWidthOffset * 0.5;
+            newX += dxFront;
+            newY += dxRound; 
+          } else if (p.id === 'P2R') {
+            newY += dyHeight;
+            newX += chinWidthOffset * 0.5;
+            newX += dxFront;
             newY += dxRound;
           }
         } else if (type === 'profile') {
+          // В профиле Width не работает
           if (p.id === 'P3') { 
             newY += dyHeight;
-            newX += dxFront; 
-            newX += (p.x < h.cx ? -dxWidth : dxWidth); 
-            newY += dxRound;
+            // dxFront и dxRound отключены
+          }
+          if (p.id === 'P4') {
+            newY += dyJawLength;
+            newY += Math.sin(tiltRad) * 50; 
           }
         }
 
@@ -665,23 +703,25 @@
       function drawHybridCurve(headGroup, pts) {
         const p0 = pts[0];
         const p1 = pts[1];
-        const p2 = pts[2];
-        const p3 = pts[3];
-        const p4 = pts[4];
+        const p2L = pts[2];
+        const p2R = pts[3];
+        const p3 = pts[4];
+        const p4 = pts[5];
 
-        const cp1x = p1.x + (p2.x - p0.x) / 6;
-        const cp1y = p1.y + (p2.y - p0.y) / 6;
-        const cp2x = p2.x - (p3.x - p1.x) / 6;
-        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        const cp1x = p1.x + (p2L.x - p0.x) / 6;
+        const cp1y = p1.y + (p2L.y - p0.y) / 6;
+        const cp2x = p2L.x - (p2R.x - p1.x) / 6;
+        const cp2y = p2L.y - (p2R.y - p1.y) / 6;
 
-        const cp3x = p2.x + (p3.x - p1.x) / 6;
-        const cp3y = p2.y + (p3.y - p1.y) / 6;
-        const cp4x = p3.x - (p4.x - p2.x) / 6;
-        const cp4y = p3.y - (p4.y - p2.y) / 6;
+        const cp3x = p2R.x + (p3.x - p2L.x) / 6;
+        const cp3y = p2R.y + (p3.y - p2L.y) / 6;
+        const cp4x = p3.x - (p4.x - p2R.x) / 6;
+        const cp4y = p3.y - (p4.y - p2R.y) / 6;
 
         const d = `M ${p0.x} ${p0.y} ` +
                   `L ${p1.x} ${p1.y} ` + 
-                  `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
+                  `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2L.x} ${p2L.y} ` +
+                  `L ${p2R.x} ${p2R.y} ` + 
                   `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
                   `L ${p4.x} ${p4.y}`;
 
@@ -989,7 +1029,6 @@
           const input = document.createElement('input');
           input.type = 'range';
           
-          // Настройки диапазонов для новых ползунков (Loomis style)
           if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
           else if (key === 'top') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'back') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
