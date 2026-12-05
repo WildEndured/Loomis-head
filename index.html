@@ -417,17 +417,21 @@
 
       const MIN_GAP_L0_L3 = 0.5, MIN_GAP_L3_L4 = 0.05, MIN_GAP_L4_L5 = 0.05;
 
+      // Обновленная структура параметров по методу Лумиса
       const DEFAULT_PARAMS = {
-        cut: 1.0,
-        top: 1.0,
-        back: 1.0,
+        // Head (Ball) - Loomis style
+        cut: 0.73,       // Ширина головы (базовый множитель ширины)
+        top: 1.0,        // Высота макушки (масштаб верхней половины)
+        back: 1.0,       // Выступ затылка (масштаб глубины в профиль/3/4)
+        // Jawline
         jawStart: 0,
         jawLength: 0.35,
         jawTilt: 10,
-        jawWidth: 0.50,
+        jawWidth: 0.62,
+        // Chin
         chinHeight: 1.0,
         chinFront: 0.85,
-        chinWidth: 0.03,
+        chinWidth: 0.03, // Минимальное значение по умолчанию
         chinRound: 0.5,
       };
 
@@ -442,17 +446,14 @@
         { id: 'P5', x: 397, y: 443 }  
       ];
 
-      // Правый 3/4: 6 точек (P3 разделён на P3_LeftX и P3_RightX)
       const PROFILE_JAW_RIGHT_3_4 = [
-        { id: 'P0', x: 315, y: 427 },        // прикрепление (дальняя сторона)
-        { id: 'P1', x: 342, y: 463 },        // скула
-        { id: 'P2', x: 472, y: 498 },        // угол челюсти
-        { id: 'P3_LeftX', x: 480, y: 420 },  // подбородок (дальняя/левая сторона)
-        { id: 'P3_RightX', x: 534, y: 420 }, // подбородок (ближняя/правая сторона)
-        { id: 'P4', x: 526, y: 380 }         // передняя точка сферы
+        { id: 'P0', x: 315, y: 427 }, 
+        { id: 'P1', x: 342, y: 463 },
+        { id: 'P2', x: 472, y: 498 }, 
+        { id: 'P3', x: 534, y: 420 },
+        { id: 'P4', x: 526, y: 380 }  
       ];
 
-      // Левый 3/4: зеркальное отражение правого
       const PROFILE_JAW_LEFT_3_4 = PROFILE_JAW_RIGHT_3_4.map(p => ({
         id: p.id,
         x: 800 - p.x,
@@ -499,27 +500,34 @@
       function computeHead(geo) {
         const headH = geo.headHeight, topY = geo.topY, cx = geo.centerX, bottomY = topY + headH;
 
+        // Базовые линии L0 (верх) и L3 (низ черепа) по пропорциям Лумиса
         const baseL0 = topY + 0 * headH;
         const baseL3 = topY + 0.6 * headH; 
         const baseRy = (baseL3 - baseL0) / 2;
         const baseCy = (baseL0 + baseL3) / 2;
 
+        // 1. Высота макушки (top): масштабирует верхнюю половину относительно центра baseCy
         let l0 = baseCy - (baseRy * params.top);
-        const l3 = baseL3;
+        const l3 = baseL3; // Низ черепа фиксирован относительно базы
 
+        // Защита от схлопывания эллипса
         if (l3 - l0 < MIN_GAP_L0_L3 * headH) {
           l0 = l3 - MIN_GAP_L0_L3 * headH;
         }
 
+        // Пересчитываем реальный центр и вертикальный радиус
         const ry = (l3 - l0) / 2;
         const cy = (l0 + l3) / 2;
 
+        // 2. Ширина головы (cut) и Выступ затылка (back)
         let effectiveWidth = params.cut;
+        // В видах сбоку и 3/4 "Выступ затылка" добавляет глубину, визуально расширяя череп
         if (currentView !== 'front') {
           effectiveWidth = params.cut * params.back;
         }
         const rx = ry * effectiveWidth;
 
+        // 3. Подбородок и челюсть
         let l4 = topY + 0.8 * headH + (params.chinHeight - 1.0) * headH;
         const l4Min = l3 + MIN_GAP_L3_L4 * headH;
         const l4Max = bottomY - MIN_GAP_L4_L5 * headH;
@@ -581,18 +589,6 @@
             newX += (p.x < h.cx ? -dxWidth : dxWidth); 
             newX += dxFront; 
             newY += dxRound;
-          }
-          // P3_LeftX — дальняя сторона подбородка (смещается влево)
-          if (p.id === 'P3_LeftX') {
-            newX -= dxWidth;
-            newY += dyHeight;
-            newX += dxFront;
-          }
-          // P3_RightX — ближняя сторона подбородка (смещается вправо)
-          if (p.id === 'P3_RightX') {
-            newX += dxWidth;
-            newY += dyHeight;
-            newX += dxFront;
           }
         } else if (type === 'profile') {
           if (p.id === 'P3') { 
@@ -666,18 +662,13 @@
         });
       }
 
-      // Обновлённая функция для 6 точек
       function drawHybridCurve(headGroup, pts) {
-        if (pts.length !== 6) return;
-        
-        const p0 = pts[0];  // P0
-        const p1 = pts[1];  // P1
-        const p2 = pts[2];  // P2
-        const p3 = pts[3];  // P3_LeftX
-        const p4 = pts[4];  // P3_RightX
-        const p5 = pts[5];  // P4
+        const p0 = pts[0];
+        const p1 = pts[1];
+        const p2 = pts[2];
+        const p3 = pts[3];
+        const p4 = pts[4];
 
-        // Касательные для Catmull-Rom → Bezier
         const cp1x = p1.x + (p2.x - p0.x) / 6;
         const cp1y = p1.y + (p2.y - p0.y) / 6;
         const cp2x = p2.x - (p3.x - p1.x) / 6;
@@ -688,17 +679,11 @@
         const cp4x = p3.x - (p4.x - p2.x) / 6;
         const cp4y = p3.y - (p4.y - p2.y) / 6;
 
-        const cp5x = p3.x + (p4.x - p2.x) / 6;
-        const cp5y = p3.y + (p4.y - p2.y) / 6;
-        const cp6x = p4.x - (p5.x - p3.x) / 6;
-        const cp6y = p4.y - (p5.y - p3.y) / 6;
-
         const d = `M ${p0.x} ${p0.y} ` +
                   `L ${p1.x} ${p1.y} ` + 
                   `C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y} ` +
                   `C ${cp3x} ${cp3y}, ${cp4x} ${cp4y}, ${p3.x} ${p3.y} ` +
-                  `C ${cp5x} ${cp5y}, ${cp6x} ${cp6y}, ${p4.x} ${p4.y} ` +
-                  `L ${p5.x} ${p5.y}`;
+                  `L ${p4.x} ${p4.y}`;
 
         headGroup.appendChild(svgEl('path', {
           d: d,
@@ -1004,6 +989,7 @@
           const input = document.createElement('input');
           input.type = 'range';
           
+          // Настройки диапазонов для новых ползунков (Loomis style)
           if (key === 'cut') { input.min = 0.4; input.max = 1.5; input.step = 0.01; }
           else if (key === 'top') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
           else if (key === 'back') { input.min = 0.8; input.max = 1.4; input.step = 0.01; }
