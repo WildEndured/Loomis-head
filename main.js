@@ -1,487 +1,317 @@
-// 起動・状態管理・自動保存（SPEC F2〜F8）
+'use strict';
 
-import { SHAPE_PARAMS, LINE_PARAM, defaultShape, clampShape } from './loomis.js';
-import { PRESETS, presetShape } from './presets.js';
-import { HeadView } from './scene.js';
-import { LANGS, t, initialLang, setLang } from './i18n.js';
-import { setupFit } from './fit.js';
-import { setupScrollbar } from './scrollbar.js';
-import { saveImage, deleteImage, loadImages } from './images-store.js';
+/* ============================================================
+   1. Единый источник состояния
+   ============================================================ */
 
-const STORE_KEY = 'loomis-head:v1';
-// テスト中の機能（3点で合わせる・GLB の半透明の球）は URL に ?dev を付けたときだけ出す（SPEC §12）
-const DEV = new URLSearchParams(location.search).has('dev');
-const HISTORY_MAX = 100;
-
-const SLOTS = [
-  { id: 'front' },     // 名前は i18n.js（view.*）
-  { id: 'side' },
-  { id: 'oblique' },
-];
-const UNDERLAY_PARAMS = [
-  { key: 'scale',  min: 0.2, max: 3,    step: 0.01, def: 1,   fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'rot',    min: -180, max: 180, step: 1,    def: 0,   fmt: (v) => `${v}°` },
-  { key: 'transp', min: 0,   max: 0.95, step: 0.01, def: 0.4, fmt: (v) => `${Math.round(v * 100)}%` },
-];
-const LINE = { ...LINE_PARAM, fmt: (v) => v.toFixed(3) };
-const shapeFmt = (p) => (v) => (p.unit ? `${Math.round(v)}${p.unit}` : v.toFixed(2));
-
-const $ = (id) => document.getElementById(id);
-
-/* ---------- 状態 ---------- */
-
-function defaultSlot() {
-  return Object.fromEntries(UNDERLAY_PARAMS.map((p) => [p.key, p.def]));
-}
-
-function defaultState() {
-  return {
-    preset: 'standard',
-    shape: defaultShape(),
-    display: { line: LINE.def, sphere: true, labels: true },
-    underlay: { tab: 'front', slots: Object.fromEntries(SLOTS.map((s) => [s.id, defaultSlot()])) },
-    view: null,
-  };
-}
-
-const clampTo = (p, v) => (Number.isFinite(Number(v)) ? Math.min(p.max, Math.max(p.min, Number(v))) : p.def);
-
-// 保存データは信用しない: 足りない値は初期値、範囲外は範囲内に
-function sanitize(raw) {
-  const s = defaultState();
-  if (!raw || typeof raw !== 'object') return s;
-  s.shape = clampShape(raw.shape);
-  s.preset = PRESETS.some((p) => p.id === raw.preset) ? raw.preset : null;
-  if (raw.display) {
-    s.display.line = clampTo(LINE, raw.display.line);
-    s.display.sphere = raw.display.sphere !== false;
-    s.display.labels = raw.display.labels !== false;
-  }
-  if (raw.underlay) {
-    if (SLOTS.some((x) => x.id === raw.underlay.tab)) s.underlay.tab = raw.underlay.tab;
-    for (const slot of SLOTS) {
-      const src = raw.underlay.slots?.[slot.id] ?? {};
-      for (const p of UNDERLAY_PARAMS) s.underlay.slots[slot.id][p.key] = clampTo(p, src[p.key]);
-    }
-  }
-  s.view = raw.view ?? null;
-  return s;
-}
-
-function load() {
-  try {
-    return sanitize(JSON.parse(localStorage.getItem(STORE_KEY)));
-  } catch {
-    return defaultState();
-  }
-}
-
-let state = load();
-let saveTimer = 0;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      state.view = view.getView();
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    } catch { /* 保存できなくても普通に動く */ }
-  }, 300);
-}
-
-/* ---------- 3D ---------- */
-
-// WebGL（3D）が使えない端末・設定では作れないので、真っ白にせず案内を出して止める
-let view;
-try {
-  view = new HeadView($('gl'), $('labels'));
-} catch (err) {
-  window.__loomisShowError?.('webgl');
-  throw err;
-}
-view.setView(state.view);
-view.onViewChange = save;
-view.onGestureStart = () => pushHistory();   // 頭を回す・動かす・拡大も1回ずつ戻せる
-
-const fitter = setupFit(view, {
-  layer: $('fit-layer'), bar: $('fit-bar'), msg: $('fit-msg'), start: $('fit-start'), done: $('fit-done'), other: $('fit-other'),
-  stage: $('stage'), beforeChange: () => pushHistory(),
-  // 下絵の中心と、画面に収めたときの倍率（下絵がなければ画面の短い辺）。3点を絵の同じ所に留めるのに使う
-  frame: () => {
-    const st = $('stage'), cur = images[state.underlay.tab];
-    const w = st.clientWidth, h = st.clientHeight;
-    return { cx: w / 2, cy: h / 2, s: cur ? Math.min(w / cur.w, h / cur.h) : Math.min(w, h) };
-  },
+const DEFAULTS = Object.freeze({
+  eyeWidth:         120,
+  eyeHeight:         80,
+  eyeTilt:            0,
+  outlineThickness:   3,
+  irisSize:          60,
+  pupilSize:         25,
+  pupilShape:         0,
+  eyeGap:           100
 });
 
-$('fit-start').hidden = !DEV;
+/* Мин/макс — нужны для расчёта процента заливки ползунка (--p). */
+const RANGES = Object.freeze({
+  eyeWidth:         [ 60, 200],
+  eyeHeight:        [ 40, 150],
+  eyeTilt:          [-30,  30],
+  outlineThickness: [  1,  10],
+  irisSize:         [ 20, 100],
+  pupilSize:        [  5,  60],
+  pupilShape:       [  0, 100],
+  eyeGap:           [ 50, 200]
+});
 
-/* ---------- ひとつ前に戻す ---------- */
+const state = { ...DEFAULTS };
 
-// 操作の直前の状態（形・設定・頭の向き）を積む。読み込んだ下絵の画像そのものは含めない
-const history = [];
-const snapshot = () => JSON.stringify({ ...state, view: view.getView() });
+/* ============================================================
+   2. DOM-ссылки
+   ============================================================ */
 
-function pushHistory() {
-  history.push(snapshot());
-  if (history.length > HISTORY_MAX) history.shift();
-  $('undo').disabled = false;
-}
+const svg       = document.getElementById('eye-canvas');
+const form      = document.getElementById('controls');
+const panel     = document.getElementById('panel');
+const toggleBtn = document.getElementById('toggle-panel');
 
-function undo() {
-  const cur = snapshot();
-  let prev;
-  do prev = history.pop(); while (prev === cur);   // 何も変わらなかった操作は飛ばす
-  $('undo').disabled = history.length === 0;
-  if (!prev) return;
-  const raw = JSON.parse(prev);
-  state = sanitize(raw);
-  view.setView(raw.view);
-  syncAll();
-  applyShape();
-  renderUnderlay();
-  save();
-}
-
-function applyShape() {
-  view.setShape(state.shape, state.display.line);
-}
-
-/* ---------- スライダー ---------- */
+/* ============================================================
+   3. Геометрия: контур глаза, веки, ресницы
+   ------------------------------------------------------------
+   Все функции работают в ЛОКАЛЬНОЙ системе координат глаза
+   (центр = (0,0)). Трансформы (перенос/зеркало/наклон)
+   применяются на уровне <g> при сборке SVG.
+   ============================================================ */
 
 /**
- * スライダー1本。ダブルクリック／長押しで初期値に戻す。
- * get/set は状態への読み書き。戻り値の sync() で表示を状態に合わせる。
+ * Замкнутый контур глаза (склера).
+ * Верхнее веко:  M(-hw,0) → C(...) → (hw,0)
+ * Нижнее веко:   (hw,0) → C(...) → (-hw,0)
  */
-function makeSlider(host, p, idPrefix, get, set, fmt) {
-  const row = document.createElement('div');
-  row.className = 'slider';
-  const id = `${idPrefix}-${p.key}`;
-  row.innerHTML = `<label for="${id}"></label><input type="range" id="${id}"><output for="${id}"></output>`;
-  const [label, input, out] = row.children;
-  label.dataset.i18n = `param.${p.key}`;
-  label.textContent = t(label.dataset.i18n);
-  Object.assign(input, { min: p.min, max: p.max, step: p.step });
-  host.appendChild(row);
+function buildEyeOutline(hw, hh) {
+  const c1x = -hw * 0.7, c1y = -hh * 1.5;   // контроль верхнего (внешний угол)
+  const c2x =  hw * 0.5, c2y = -hh * 1.2;   // контроль верхнего (внутр. угол)
+  const c3x =  hw * 0.5, c3y =  hh * 0.5;   // контроль нижнего (внутр. угол)
+  const c4x = -hw * 0.5, c4y =  hh * 0.5;   // контроль нижнего (внешний угол)
+  return `M ${-hw} 0`
+       + ` C ${c1x} ${c1y} ${c2x} ${c2y} ${hw} 0`
+       + ` C ${c3x} ${c3y} ${c4x} ${c4y} ${-hw} 0 Z`;
+}
 
-  const sync = () => {
-    const v = get();
-    input.value = v;
-    out.textContent = fmt(v);
+function buildUpperLid(hw, hh) {
+  const c1x = -hw * 0.7, c1y = -hh * 1.5;
+  const c2x =  hw * 0.5, c2y = -hh * 1.2;
+  return `M ${-hw} 0 C ${c1x} ${c1y} ${c2x} ${c2y} ${hw} 0`;
+}
+
+function buildLowerLid(hw, hh) {
+  const c3x =  hw * 0.5, c3y = hh * 0.5;
+  const c4x = -hw * 0.5, c4y = hh * 0.5;
+  return `M ${hw} 0 C ${c3x} ${c3y} ${c4x} ${c4y} ${-hw} 0`;
+}
+
+/**
+ * Ресницы: сплошная заполненная форма, утолщается к внешнему
+ * углу, заканчивается заострённым хвостиком вверх-наружу.
+ *
+ * Алгоритм:
+ *   1. Сэмплируем верхнее веко B(t), t∈[0..1]  (t=0 — внешний угол).
+ *   2. Для каждого t считаем внешнюю нормаль N(t) и толщину h(t).
+ *   3. Верхняя граница лаша = B(t) + N(t)·h(t).
+ *   4. Нижняя граница    = B(t) (сама кривая века).
+ *   5. Хвостик — треугольный выступ за пределы t=0.
+ */
+function buildLashPath(hw, hh, OT) {
+  const N = 20;                                     // шагов сэмплирования
+  const lashMax  = 2 + OT * 2;                      // макс. толщина (у внешн. угла)
+  const tailLen  = 6 + OT * 3 + hw * 0.06;          // вылет хвостика
+  const tailRise = 4 + OT * 2.5 + hh * 0.08;        // подъём хвостика
+
+  // Контрольные точки верхнего века (совпадают с buildUpperLid)
+  const P0x = -hw, P0y = 0;
+  const C1x = -hw * 0.7, C1y = -hh * 1.5;
+  const C2x =  hw * 0.5, C2y = -hh * 1.2;
+  const P3x =  hw, P3y = 0;
+
+  // Кубическая кривая Безье и её производная
+  const lidPt = (t) => {
+    const u = 1 - t;
+    return [
+      u*u*u*P0x + 3*u*u*t*C1x + 3*u*t*t*C2x + t*t*t*P3x,
+      u*u*u*P0y + 3*u*u*t*C1y + 3*u*t*t*C2y + t*t*t*P3y
+    ];
   };
-  let dragging = false;
-  input.addEventListener('input', () => {
-    if (!dragging) { pushHistory(); dragging = true; }   // つまんで離すまでを1回の操作にする
-    set(Number(input.value));
-    out.textContent = fmt(Number(input.value));
-  });
-  input.addEventListener('change', () => { dragging = false; });
-  const reset = () => {
-    pushHistory();
-    set(p.def);
-    sync();
+  const lidDeriv = (t) => {
+    const u = 1 - t;
+    return [
+      3*u*u*(C1x - P0x) + 6*u*t*(C2x - C1x) + 3*t*t*(P3x - C2x),
+      3*u*u*(C1y - P0y) + 6*u*t*(C2y - C1y) + 3*t*t*(P3y - C2y)
+    ];
   };
-  row.addEventListener('dblclick', reset);
-
-  let timer = 0, start = null;
-  input.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch') return;
-    start = { x: e.clientX, y: e.clientY };
-    timer = setTimeout(() => { reset(); navigator.vibrate?.(15); }, 600);
-  });
-  input.addEventListener('pointermove', (e) => {
-    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) clearTimeout(timer);
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) input.addEventListener(ev, () => { clearTimeout(timer); start = null; });
-
-  sync();
-  return sync;
-}
-
-const syncers = [];
-
-// 形
-// グループの最初のスライダーの前に見出しを入れる（名前は i18n.js の group.*）
-const SHAPE_GROUPS = { cut: 'group.head', eye: 'group.face', jaw_start: 'group.jaw', chin_len: 'group.chin' };
-for (const p of SHAPE_PARAMS) {
-  if (SHAPE_GROUPS[p.key]) {
-    const h = document.createElement('h3');
-    h.className = 'group-h';
-    h.dataset.i18n = SHAPE_GROUPS[p.key];
-    h.textContent = t(h.dataset.i18n);
-    $('shape-sliders').appendChild(h);
-  }
-  syncers.push(makeSlider($('shape-sliders'), p, 'shape', () => state.shape[p.key], (v) => {
-    state.shape[p.key] = v;
-    state.preset = null;     // 動かしたら、どのプリセットも選ばれていない状態
-    renderPresets();
-    applyShape();
-    save();
-  }, shapeFmt(p)));
-}
-
-// 表示
-syncers.push(makeSlider($('display-sliders'), LINE, 'display', () => state.display.line, (v) => {
-  state.display.line = v;
-  applyShape();
-  save();
-}, LINE.fmt));
-
-// 下絵（いま選んでいる枠の値を読み書き）
-const curSlot = () => state.underlay.slots[state.underlay.tab];
-for (const p of UNDERLAY_PARAMS) {
-  syncers.push(makeSlider($('underlay-sliders'), p, 'underlay', () => curSlot()[p.key], (v) => {
-    curSlot()[p.key] = v;
-    renderUnderlay();
-    save();
-  }, p.fmt));
-}
-
-/* ---------- プリセット ---------- */
-
-const presetButtons = PRESETS.map((p) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'btn';
-  b.dataset.i18n = `preset.${p.id}`;
-  b.textContent = t(b.dataset.i18n);
-  b.addEventListener('click', () => {
-    pushHistory();
-    state.preset = p.id;
-    state.shape = presetShape(p.id);
-    syncAll();
-    applyShape();
-    save();
-  });
-  $('presets').appendChild(b);
-  return b;
-});
-
-function renderPresets() {
-  PRESETS.forEach((p, i) => presetButtons[i].setAttribute('aria-pressed', String(state.preset === p.id)));
-}
-
-/* ---------- 表示の切り替え ---------- */
-
-function renderDisplay() {
-  $('toggle-sphere').setAttribute('aria-pressed', String(state.display.sphere));
-  $('toggle-labels').setAttribute('aria-pressed', String(state.display.labels));
-  view.setDisplay(state.display);
-}
-for (const [btn, key] of [['toggle-sphere', 'sphere'], ['toggle-labels', 'labels']]) {
-  $(btn).addEventListener('click', () => {
-    pushHistory();
-    state.display[key] = !state.display[key];
-    renderDisplay();
-    save();
-  });
-}
-
-/* ---------- 下絵 ---------- */
-
-const images = {};   // 枠ごとの画像（端末内だけ。保存しない）
-const tabButtons = SLOTS.map((slot) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'btn';
-  b.setAttribute('role', 'tab');
-  b.dataset.i18n = `view.${slot.id}`;
-  b.textContent = t(b.dataset.i18n);
-  b.addEventListener('click', () => {
-    state.underlay.tab = slot.id;    // 頭の向きは変えない
-    syncAll();
-    renderUnderlay();
-    save();
-  });
-  $('underlay-tabs').appendChild(b);
-  return b;
-});
-
-function renderUnderlay() {
-  const tab = state.underlay.tab;
-  SLOTS.forEach((s, i) => {
-    tabButtons[i].setAttribute('aria-selected', String(s.id === tab));
-    tabButtons[i].classList.toggle('has-image', !!images[s.id]);
-  });
-  const img = $('underlay-img');
-  const cur = images[tab];
-  $('underlay-remove').hidden = !cur;
-  $('underlay-sliders').hidden = !cur;   // 大きさ・回転・透明度は画像を読み込んでから出す
-  $('underlay-name').textContent = cur ? cur.name : t('underlay.hint');
-  if (!cur) {
-    img.removeAttribute('src');
-    return;
-  }
-  if (img.getAttribute('src') !== cur.url) img.src = cur.url;
-  const stage = $('stage');
-  const fit = Math.min(stage.clientWidth / cur.w, stage.clientHeight / cur.h);   // 画面に収まる大きさが 100%
-  const s = curSlot();
-  img.style.width = `${cur.w * fit}px`;
-  img.style.height = `${cur.h * fit}px`;
-  img.style.transform = `translate(-50%, -50%) rotate(${s.rot}deg) scale(${s.scale})`;
-  img.style.opacity = String(1 - s.transp);
-}
-
-// 画像を枠に入れる。persist: この端末のブラウザに保存して、次に開いたときも戻す（サーバーには送らない）
-function loadUnderlay(file, { slot = state.underlay.tab, name = file?.name, persist = true } = {}) {
-  if (!file || !file.type.startsWith('image/')) return;
-  const label = name || t('underlay.pasted');
-  const url = URL.createObjectURL(file);
-  const probe = new Image();
-  probe.onload = () => {
-    if (images[slot]) URL.revokeObjectURL(images[slot].url);
-    images[slot] = { url, name: label, w: probe.naturalWidth, h: probe.naturalHeight };
-    if (persist) saveImage(slot, file, label);
-    renderUnderlay();
+  // Внешняя нормаль: поворот касательной на -90° (dy, -dx) — смотрит «вверх»
+  const normal = (t) => {
+    const [dx, dy] = lidDeriv(t);
+    const len = Math.hypot(dx, dy) || 1;
+    return [dy / len, -dx / len];
   };
-  probe.onerror = () => URL.revokeObjectURL(url);
-  probe.src = url;
+
+  // 3. Верхняя граница (внешняя → внутренняя)
+  const top = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const [px, py] = lidPt(t);
+    const [nx, ny] = normal(t);
+    const thick = lashMax * Math.pow(1 - t, 0.9);   // тонко внутри, толсто снаружи
+    top.push([px + nx * thick, py + ny * thick]);
+  }
+
+  // 4. Нижняя граница (внутренняя → внешняя, вдоль самого века)
+  const bot = [];
+  for (let i = N; i >= 0; i--) bot.push(lidPt(i / N));
+
+  // 5. Хвостик
+  const tail = [-hw - tailLen, -tailRise];
+
+  // Сборка d
+  let d = `M ${tail[0].toFixed(2)} ${tail[1].toFixed(2)}`;
+  d += ` L ${top[0][0].toFixed(2)} ${top[0][1].toFixed(2)}`;
+  for (let i = 1; i < top.length; i++) {
+    d += ` L ${top[i][0].toFixed(2)} ${top[i][1].toFixed(2)}`;
+  }
+  for (const [x, y] of bot) {
+    d += ` L ${x.toFixed(2)} ${y.toFixed(2)}`;
+  }
+  return d + ' Z';
 }
 
-$('underlay-pick').addEventListener('click', () => $('underlay-input').click());
-$('underlay-input').addEventListener('change', (e) => {
-  loadUnderlay(e.target.files?.[0]);
-  e.target.value = '';
-});
-$('underlay-remove').addEventListener('click', () => {
-  const slot = state.underlay.tab;
-  if (images[slot]) URL.revokeObjectURL(images[slot].url);
-  delete images[slot];
-  deleteImage(slot);
-  renderUnderlay();
-});
-document.addEventListener('paste', (e) => {
-  const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'));
-  if (item) {
-    e.preventDefault();
-    loadUnderlay(item.getAsFile());
-  }
-});
+/* ============================================================
+   4. Рендер
+   ------------------------------------------------------------
+   Логика clipPath:
+   - Внешний <g clip-path="url(#eyeClip-*)"> без transform —
+     userSpaceOnUse здесь = координаты viewBox (корень).
+     Поэтому трансформ глаза «запекается» внутрь clipPath.
+   - Внутренний <g transform="..."> двигает содержимое глаза.
+   - Для зрачка: <g clip-path="url(#irisClip)"> внутри группы
+     глаза → userSpace уже локальный → clipPath без трансформа.
+   ============================================================ */
 
-// ドラッグ＆ドロップ（画面のどこに落としても、いま選んでいる枠に入る）
-let dragDepth = 0;
-const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
-window.addEventListener('dragenter', (e) => {
-  if (!hasFiles(e)) return;
-  dragDepth++;
-  $('drop-cover').hidden = false;
-});
-window.addEventListener('dragleave', () => {
-  if (--dragDepth <= 0) { dragDepth = 0; $('drop-cover').hidden = true; }
-});
-window.addEventListener('dragover', (e) => {
-  if (hasFiles(e)) e.preventDefault();
-});
-window.addEventListener('drop', (e) => {
-  if (!hasFiles(e)) return;
-  e.preventDefault();
-  dragDepth = 0;
-  $('drop-cover').hidden = true;
-  loadUnderlay(e.dataTransfer.files?.[0]);
-});
+function render() {
+  const {
+    eyeWidth, eyeHeight, eyeTilt,
+    outlineThickness: OT,
+    irisSize, pupilSize, pupilShape, eyeGap
+  } = state;
 
-new ResizeObserver(() => renderUnderlay()).observe($('stage'));
+  const hw     = eyeWidth / 2;
+  const hh     = eyeHeight / 2;
+  const irisR  = irisSize / 2;
+  const pupilR = Math.min(pupilSize / 2, irisR);          // зрачок ≤ радужки
+  const pupilRx = Math.max(0.1, pupilR * (1 - pupilShape / 100));
+  const pupilRy = Math.max(0.1, pupilR);
 
-/* ---------- 保存 ---------- */
+  // Геометрия (общая для обоих глаз)
+  const eyeOutline = buildEyeOutline(hw, hh);
+  const upperLid   = buildUpperLid(hw, hh);
+  const lowerLid   = buildLowerLid(hw, hh);
+  const lash       = buildLashPath(hw, hh, OT);
+  const irisOutlineR = Math.max(0.1, irisR - OT / 4);
 
-async function runSave(btn, fn) {
-  const msg = $('save-msg');
-  btn.disabled = true;
-  msg.textContent = '';
-  try {
-    await fn();
-  } catch (err) {
-    console.error(err);
-    msg.textContent = t('save.error');
-  } finally {
-    btn.disabled = false;
+  // Трансформы глаз (правый — зеркало левого)
+  const leftTx   = -eyeGap / 2;
+  const rightTx  =  eyeGap / 2;
+  const leftTf   = `translate(${leftTx}, 0) rotate(${eyeTilt})`;
+  const rightTf  = `translate(${rightTx}, 0) scale(-1,1) rotate(${eyeTilt})`;
+
+  // Сборка одного глаза (строкой) — чтобы не дублировать 60 строк
+  const eyeMarkup = (eyeClipId, transform, irisId) => `
+    <g clip-path="url(#${eyeClipId})">
+      <g transform="${transform}">
+        <!-- Склера -->
+        <path d="${eyeOutline}" fill="#0E1728"/>
+
+        <!-- Радужка (полупрозрачная заливка) -->
+        <circle cx="0" cy="0" r="${irisR}" fill="#353863" fill-opacity="0.5"/>
+
+        <!-- Зрачок (зажат в радужку вторым clipPath) -->
+        <g clip-path="url(#${irisId})">
+          <ellipse cx="0" cy="0" rx="${pupilRx}" ry="${pupilRy}" fill="#EEEEEC"/>
+        </g>
+
+        <!-- Контур радужки поверх зрачка, чтобы всегда был виден -->
+        <circle cx="0" cy="0" r="${irisOutlineR}"
+                fill="none" stroke="#EEEEEC" stroke-width="${OT / 2}"/>
+
+        <!-- Верхнее веко: 100% толщины контура -->
+        <path d="${upperLid}" fill="none" stroke="#EEEEEC"
+              stroke-width="${OT}" stroke-linecap="round"/>
+
+        <!-- Нижнее веко: 35% толщины контура -->
+        <path d="${lowerLid}" fill="none" stroke="#EEEEEC"
+              stroke-width="${OT * 0.35}" stroke-linecap="round"/>
+
+        <!-- Ресницы: сплошная форма с хвостиком -->
+        <path d="${lash}" fill="#EEEEEC"/>
+      </g>
+    </g>`;
+
+  svg.innerHTML = `
+    <defs>
+      <!-- Контур глаза в КОРНЕВЫХ координатах (трансформ запечён) -->
+      <clipPath id="eyeClip-L" clipPathUnits="userSpaceOnUse">
+        <path d="${eyeOutline}" transform="${leftTf}"/>
+      </clipPath>
+      <clipPath id="eyeClip-R" clipPathUnits="userSpaceOnUse">
+        <path d="${eyeOutline}" transform="${rightTf}"/>
+      </clipPath>
+
+      <!-- Круг радужки в ЛОКАЛЬНЫХ координатах (применяется внутри глаза) -->
+      <clipPath id="irisClip" clipPathUnits="userSpaceOnUse">
+        <circle cx="0" cy="0" r="${irisR}"/>
+      </clipPath>
+    </defs>
+
+    ${eyeMarkup('eyeClip-L', leftTf,  'irisClip')}
+    ${eyeMarkup('eyeClip-R', rightTf, 'irisClip')}
+  `;
+}
+
+/* ============================================================
+   5. UI: синхронизация и обработчики
+   ============================================================ */
+
+/** Обновляет --p (процент заливки трека) у ползунка. */
+function updateSliderProgress(input) {
+  const range = RANGES[input.name];
+  if (!range) return;
+  const [min, max] = range;
+  const pct = ((parseFloat(input.value) - min) / (max - min)) * 100;
+  input.style.setProperty('--p', `${pct.toFixed(2)}%`);
+}
+
+/** Обновляет подпись рядом с ползунком (суффикс зависит от параметра). */
+function updateValueDisplay(name) {
+  const span = form.querySelector(`.val[data-for="${name}"]`);
+  if (!span) return;
+  const v = state[name];
+  let text = String(v);
+  if (name === 'eyeTilt')    text = `${v}°`;
+  if (name === 'pupilShape') text = `${v}%`;
+  span.textContent = text;
+}
+
+/** Переносит state → DOM (значение, --p, подпись). */
+function syncInputsFromState() {
+  for (const input of form.querySelectorAll('input[type="range"]')) {
+    const name = input.name;
+    input.value = state[name];
+    updateSliderProgress(input);
+    updateValueDisplay(name);
   }
 }
-$('save-png').addEventListener('click', (e) => runSave(e.currentTarget, async () => {
-  const { savePNG } = await import('./export.js');
-  const font = getComputedStyle(document.querySelector('.guide-label')).font;
-  await savePNG(view, font);
-}));
-$('save-glb').addEventListener('click', (e) => runSave(e.currentTarget, async () => {
-  const { saveGLB } = await import('./export.js');
-  await saveGLB(state.shape, state.display.line, { clearSphere: DEV });
-}));
 
-/* ---------- リセット ---------- */
+/** Делегированный обработчик `input` (без debounce — мгновенный отклик). */
+function handleInput(e) {
+  const input = e.target;
+  if (input.type !== 'range' || !(input.name in state)) return;
 
-$('reset-all').addEventListener('click', () => {
-  fitter.end();
-  pushHistory();
-  state = defaultState();   // 読み込んだ下絵の画像はそのまま（外すのは × で）
-  view.resetView(false);
-  syncAll();
-  applyShape();
-  renderUnderlay();
-  save();
-});
+  state[input.name] = parseFloat(input.value);
+  updateSliderProgress(input);
+  updateValueDisplay(input.name);
+  render();
+}
 
-/* ---------- このツールについて ---------- */
+/** Сброс к дефолтам. */
+function handleReset() {
+  Object.assign(state, DEFAULTS);
+  syncInputsFromState();
+  render();
+}
 
-$('about-open').addEventListener('click', () => $('about').showModal());
-$('about').addEventListener('click', (e) => {   // 枠の外（暗いところ）を押したら閉じる
-  const r = $('about').getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('about').close();
-});
+/** Мобильный тоггл панели. */
+function handleTogglePanel() {
+  const collapsed = panel.classList.toggle('collapsed');
+  toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+  toggleBtn.setAttribute('aria-label',
+    collapsed ? 'Развернуть панель' : 'Свернуть панель');
+}
 
-/* ---------- スマホの引き出し ---------- */
+/* ============================================================
+   6. Инициализация
+   ============================================================ */
 
-$('sheet-handle').addEventListener('click', () => {
-  const open = $('panel').classList.toggle('open');
-  $('sheet-handle').setAttribute('aria-expanded', String(open));
-});
-
-/* ---------- 角度ボタン（横・斜めはもう一度押すと反対向き） ---------- */
-
-const ANGLES = { front: [0], side: [-90, 90], oblique: [-45, 45] };   // 縦軸まわりの回転（°）。- で顔が画面の左を向く
-for (const b of document.querySelectorAll('[data-angle]')) {
-  b.addEventListener('click', () => {
-    const [first, second] = ANGLES[b.dataset.angle];
-    const deg = second !== undefined && view.isYaw(first) ? second : first;
-    pushHistory();
-    view.setYaw(deg);
-    fitter.refit();
+function init() {
+  form.addEventListener('input', handleInput);
+  form.addEventListener('click', (e) => {
+    if (e.target.closest('#reset-btn')) handleReset();
   });
+  toggleBtn.addEventListener('click', handleTogglePanel);
+
+  syncInputsFromState();
+  render();
 }
 
-$('undo').addEventListener('click', undo);
-document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
-    e.preventDefault();
-    undo();
-  }
-});
-
-/* ---------- 言語 ---------- */
-
-const langSelect = $('lang');
-for (const l of LANGS) langSelect.add(new Option(l.label, l.id));
-langSelect.addEventListener('change', () => {
-  setLang(langSelect.value);
-  renderUnderlay();
-});
-setLang(initialLang());
-langSelect.value = document.documentElement.lang;
-
-/* ---------- 起動 ---------- */
-
-function syncAll() {
-  for (const s of syncers) s();
-  renderPresets();
-  renderDisplay();
-}
-
-syncAll();
-applyShape();
-renderUnderlay();
-setupScrollbar($('panel-body'), $('panel-scrollbar'));   // パネルの中身ができてから測る
-// 前回の下絵を戻す
-loadImages(SLOTS.map((x) => x.id)).then((saved) => {
-  for (const [slot, v] of Object.entries(saved)) loadUnderlay(v.blob, { slot, name: v.name, persist: false });
-});
-// 見出しのフォントが届いたらラベル位置を描き直す（文字幅が変わるため）
-document.fonts?.ready.then(() => view.requestRender());
-window.__loomisReady = true;   // 起動できた（index.html の起動チェック用）
+init();
