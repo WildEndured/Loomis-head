@@ -3,576 +3,137 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Редактор аниме глаз</title>
-  <style>
-    :root {
-      --bg: #121212;
-      --bg-panel: #181818;
-      --bg-elevated: #1c1c1c;
-      --accent: #4a9eff;
-      --text: #e8e8e8;
-      --text-muted: #9a9a9a;
-      --border: #2a2a2a;
-      --track: #2a2a2a;
-      --radius: 10px;
-      --panel-w: 340px;
-
-      /* Цвета глаза */
-      --sclera: #0E1728;
-      --iris: #353863;
-      --outline: #EEEEEC;
-    }
-
-    * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font: 500 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased;
-      overflow: hidden;
-    }
-
-    .app {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) var(--panel-w);
-      height: 100dvh;
-    }
-
-    /* Холст */
-    .stage {
-      position: relative;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 50%, #2d2d35 0%, #1a1c22 100%);
-    }
-
-    .stage svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    .stage-title {
-      position: absolute;
-      left: 32px;
-      top: 28px;
-      pointer-events: none;
-    }
-
-    .stage-title h1 {
-      margin: 0;
-      font: 400 26px/1.3 -apple-system, sans-serif;
-      letter-spacing: 0.02em;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    /* Панель */
-    .panel {
-      position: relative;
-      min-width: 0;
-      min-height: 0;
-      background: var(--bg-panel);
-      border-left: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .panel-body {
-      overflow-x: hidden;
-      overflow-y: auto;
-      flex: 1;
-      overscroll-behavior: contain;
-      padding: 0 26px 14px 4px;
-    }
-
-    .panel-body::-webkit-scrollbar { width: 6px; }
-    .panel-body::-webkit-scrollbar-track { background: transparent; }
-    .panel-body::-webkit-scrollbar-thumb {
-      background: var(--border);
-      border-radius: 3px;
-    }
-
-    .panel-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 14px 0 10px;
-    }
-
-    .panel-top h2 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-    }
-
-    .panel-top button {
-      background: transparent;
-      border: none;
-      color: var(--text);
-      font-size: 22px;
-      cursor: pointer;
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      transition: background 0.2s;
-    }
-
-    .panel-top button:hover { background: var(--border); }
-
-    /* Секции */
-    .sec {
-      padding-bottom: 16px;
-      margin-bottom: 12px;
-      background: var(--bg-elevated);
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-    }
-
-    .sec-h {
-      margin: 0 0 10px;
-      padding: 14px 14px 0;
-      font: 400 15px/1 -apple-system, sans-serif;
-    }
-
-    .sec-h span {
-      background: var(--accent);
-      color: var(--bg);
-      padding: 7px 14px 6px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-    }
-
-    .sec-body { padding: 0 16px; }
-
-    /* Слайдеры */
-    .sliders { display: grid; gap: 4px; }
-
-    .slider {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "label value" "range range";
-      column-gap: 8px;
-      font-size: 13px;
-    }
-
-    .slider label {
-      grid-area: label;
-      font-weight: 700;
-      line-height: 1.4;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .slider output {
-      grid-area: value;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--accent);
-      line-height: 1.4;
-    }
-
-    .slider input { grid-area: range; }
-
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 24px;
-      margin: 0;
-      background: transparent;
-      cursor: pointer;
-      touch-action: none;
-    }
-
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 4px;
-      background: var(--track);
-      border-radius: 2px;
-    }
-
-    input[type="range"]::-moz-range-track {
-      height: 4px;
-      background: var(--track);
-      border-radius: 2px;
-    }
-
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      margin-top: -7px;
-      background: var(--accent);
-      border: 2px solid var(--bg-panel);
-      border-radius: 50%;
-      transition: transform 0.15s, box-shadow 0.2s;
-    }
-
-    input[type="range"]::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      background: var(--accent);
-      border: 2px solid var(--bg-panel);
-      border-radius: 50%;
-      transition: transform 0.15s, box-shadow 0.2s;
-    }
-
-    input[type="range"]:hover::-webkit-slider-thumb,
-    input[type="range"]:active::-webkit-slider-thumb {
-      transform: scale(1.2);
-      box-shadow: 0 0 0 6px rgba(74, 158, 255, 0.15);
-    }
-
-    /* Кнопка сброса */
-    .btn {
-      min-height: 34px;
-      padding: 5px 14px;
-      border: 1.5px solid var(--border);
-      border-radius: 999px;
-      background: var(--bg-elevated);
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
-      color: var(--text);
-    }
-
-    .btn:hover { background: var(--border); }
-    .btn:active { transform: translateY(2px); }
-
-    .btn-strong {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-size: 14px;
-      min-height: 42px;
-      width: 100%;
-      margin-top: 8px;
-    }
-
-    .btn-strong:hover { background: #6fb0ff; }
-
-    /* Мобильная кнопка */
-    .sheet-handle {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      height: 48px;
-      flex: none;
-      border: 0;
-      background: var(--bg-panel);
-      font: 400 15px/1 -apple-system, sans-serif;
-      cursor: pointer;
-      position: relative;
-      color: var(--text);
-    }
-
-    .sheet-handle::before {
-      content: "";
-      position: absolute;
-      top: 6px;
-      left: 50%;
-      width: 40px;
-      height: 4px;
-      margin-left: -20px;
-      border-radius: 999px;
-      background: var(--border);
-    }
-
-    .sheet-handle::after {
-      content: "▲";
-      font-size: 10px;
-      color: var(--accent);
-    }
-
-    .panel.open .sheet-handle::after { content: "▼"; }
-
-    @media (max-width: 767px) {
-      .app {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto;
-      }
-
-      .panel {
-        height: 50px;
-        border-top: 1.5px solid var(--border);
-        border-left: none;
-      }
-
-      .panel.open { height: min(56dvh, 520px); }
-
-      .panel:not(.open) .panel-body { display: none; }
-
-      .sheet-handle { display: flex; }
-
-      .stage-title { left: 16px; top: 14px; }
-      .stage-title h1 { font-size: 12px; }
-    }
-  </style>
+  <meta name="theme-color" content="#121212">
+  <title>Редактор аниме-глаз</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <main class="stage" id="stage">
-    <svg id="eyeCanvas" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet"></svg>
-    <header class="stage-title">
-      <h1>✦ Anime Eye Editor</h1>
-    </header>
+  <main class="app">
+    <!-- Холст: SVG пустой; JS заполнит содержимое -->
+    <section class="canvas-wrap">
+      <svg id="eye-canvas"
+           viewBox="-280 -150 560 300"
+           preserveAspectRatio="xMidYMid meet"
+           role="img"
+           aria-label="Предпросмотр аниме-глаз"></svg>
+    </section>
+
+    <!-- Панель параметров -->
+    <aside class="panel" id="panel" aria-label="Панель параметров">
+      <header class="panel-header">
+        <h1 class="title">Редактор глаз</h1>
+        <button type="button"
+                id="toggle-panel"
+                class="icon-btn"
+                aria-label="Свернуть панель"
+                aria-expanded="true"
+                aria-controls="controls">⚙</button>
+      </header>
+
+      <form id="controls" class="controls" novalidate>
+        <!-- 1. Форма глаза -->
+        <fieldset>
+          <legend>Форма глаза</legend>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="eyeWidth">Ширина</label>
+              <span class="val" data-for="eyeWidth">120</span>
+            </div>
+            <input type="range" id="eyeWidth" name="eyeWidth"
+                   min="60" max="200" step="1" value="120"
+                   style="--p: 43%">
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="eyeHeight">Высота</label>
+              <span class="val" data-for="eyeHeight">80</span>
+            </div>
+            <input type="range" id="eyeHeight" name="eyeHeight"
+                   min="40" max="150" step="1" value="80"
+                   style="--p: 36%">
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="eyeTilt">Наклон</label>
+              <span class="val" data-for="eyeTilt">0°</span>
+            </div>
+            <input type="range" id="eyeTilt" name="eyeTilt"
+                   min="-30" max="30" step="1" value="0"
+                   style="--p: 50%">
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="outlineThickness">Контур</label>
+              <span class="val" data-for="outlineThickness">3</span>
+            </div>
+            <input type="range" id="outlineThickness" name="outlineThickness"
+                   min="1" max="10" step="0.5" value="3"
+                   style="--p: 22%">
+          </div>
+        </fieldset>
+
+        <!-- 2. Радужка -->
+        <fieldset>
+          <legend>Радужка</legend>
+          <div class="field">
+            <div class="field-head">
+              <label for="irisSize">Размер</label>
+              <span class="val" data-for="irisSize">60</span>
+            </div>
+            <input type="range" id="irisSize" name="irisSize"
+                   min="20" max="100" step="1" value="60"
+                   style="--p: 50%">
+          </div>
+        </fieldset>
+
+        <!-- 3. Зрачок -->
+        <fieldset>
+          <legend>Зрачок</legend>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="pupilSize">Размер</label>
+              <span class="val" data-for="pupilSize">25</span>
+            </div>
+            <input type="range" id="pupilSize" name="pupilSize"
+                   min="5" max="60" step="1" value="25"
+                   style="--p: 36%">
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="pupilShape">Форма</label>
+              <span class="val" data-for="pupilShape">0%</span>
+            </div>
+            <input type="range" id="pupilShape" name="pupilShape"
+                   min="0" max="100" step="1" value="0"
+                   style="--p: 0%">
+          </div>
+        </fieldset>
+
+        <!-- 4. Расположение -->
+        <fieldset>
+          <legend>Расположение</legend>
+          <div class="field">
+            <div class="field-head">
+              <label for="eyeGap">Расстояние</label>
+              <span class="val" data-for="eyeGap">100</span>
+            </div>
+            <input type="range" id="eyeGap" name="eyeGap"
+                   min="50" max="200" step="1" value="100"
+                   style="--p: 33%">
+          </div>
+        </fieldset>
+
+        <button type="button" id="reset-btn" class="reset-btn">Сбросить всё</button>
+      </form>
+    </aside>
   </main>
 
-  <aside class="panel" id="panel" aria-label="Настройки">
-    <button class="sheet-handle" id="sheet-handle" type="button" aria-expanded="false">Настройки</button>
-    <div class="panel-body" id="panel-body">
-      <div class="panel-top">
-        <h2>Параметры</h2>
-        <button id="toggleBtn" type="button" aria-label="Свернуть панель">✕</button>
-      </div>
-
-      <section class="sec">
-        <h2 class="sec-h"><span>Форма глаза</span></h2>
-        <div class="sec-body">
-          <div class="sliders" id="shape-sliders"></div>
-        </div>
-      </section>
-
-      <section class="sec">
-        <h2 class="sec-h"><span>Радужка</span></h2>
-        <div class="sec-body">
-          <div class="sliders" id="iris-sliders"></div>
-        </div>
-      </section>
-
-      <section class="sec">
-        <h2 class="sec-h"><span>Зрачок</span></h2>
-        <div class="sec-body">
-          <div class="sliders" id="pupil-sliders"></div>
-        </div>
-      </section>
-
-      <section class="sec">
-        <h2 class="sec-h"><span>Расположение</span></h2>
-        <div class="sec-body">
-          <div class="sliders" id="position-sliders"></div>
-        </div>
-      </section>
-
-      <button class="btn btn-strong" id="resetBtn" type="button">Сбросить параметры</button>
-    </div>
-  </aside>
-</div>
-
-<script>
-/* ==================================================================
- * 1. ПАРАМЕТРЫ
- * ================================================================== */
-const SHAPE_PARAMS = [
-  { key: 'eyeWidth',        label: 'Ширина',          min: 60,  max: 200, step: 1,   def: 120 },
-  { key: 'eyeHeight',       label: 'Высота',          min: 40,  max: 150, step: 1,   def: 80 },
-  { key: 'eyeAngle',        label: 'Наклон (°)',      min: -30, max: 30,  step: 1,   def: 0,  unit: '°' },
-  { key: 'outlineThickness', label: 'Контур',         min: 1,   max: 10,  step: 0.5, def: 3 },
-];
-
-const IRIS_PARAMS = [
-  { key: 'irisSize', label: 'Размер', min: 20, max: 100, step: 1, def: 50 },
-];
-
-const PUPIL_PARAMS = [
-  { key: 'pupilSize',  label: 'Размер',       min: 5,  max: 60, step: 1, def: 25 },
-  { key: 'pupilShape', label: 'Форма (щель)', min: 0,  max: 100, step: 1, def: 0,  unit: '%' },
-];
-
-const POSITION_PARAMS = [
-  { key: 'eyeDistance', label: 'Расстояние', min: 50, max: 200, step: 1, def: 100 },
-];
-
-const ALL_PARAMS = [...SHAPE_PARAMS, ...IRIS_PARAMS, ...PUPIL_PARAMS, ...POSITION_PARAMS];
-
-/* ==================================================================
- * 2. СОСТОЯНИЕ
- * ================================================================== */
-function defaultState() {
-  const s = {};
-  for (const p of ALL_PARAMS) s[p.key] = p.def;
-  return s;
-}
-
-let state = defaultState();
-
-/* ==================================================================
- * 3. РЕНДЕР ГЛАЗА
- * ================================================================== */
-const svg = document.getElementById('eyeCanvas');
-
-function buildEye(clipId) {
-  const w = state.eyeWidth / 2;
-  const hTop = state.eyeHeight / 2;
-  const hBottom = state.eyeHeight * 0.35;
-  const t = state.outlineThickness;
-
-  // Форма глаза
-  const eyeShape = `M ${-w},0 A ${w},${hTop} 0 0,1 ${w},0 A ${w},${hBottom} 0 0,1 ${-w},0 Z`;
-
-  // Ресницы (направлены наружу)
-  const tailLen = t * 5;
-  const tailUp = t * 4;
-  const lift = t * 2.2;
-
-  const cp1x = w * 0.4;
-  const cp1y = -(hTop + lift * 1.4);
-  const cp2x = -w * 0.5;
-  const cp2y = -(hTop + lift * 2.2);
-  const endX = -w - tailLen;
-  const endY = -tailUp;
-
-  const lashShape = `
-    M ${w},0
-    C ${cp1x},${cp1y} ${cp2x},${cp2y} ${endX},${endY}
-    L ${-w},0
-    A ${w},${hTop} 0 0,1 ${w},0
-    Z
-  `;
-
-  // Нижнее веко
-  const lowerLid = `M ${w},0 A ${w},${hBottom} 0 0,1 ${-w},0`;
-
-  // Радужка и зрачок
-  const irisRadius = state.irisSize / 2;
-  const pupilBase = Math.min(state.pupilSize / 2, irisRadius);
-  const pupilRy = pupilBase;
-  const pupilRx = Math.max(1, pupilBase * (1 - state.pupilShape / 100));
-
-  return `
-    <defs>
-      <clipPath id="${clipId}">
-        <path d="${eyeShape}"/>
-      </clipPath>
-    </defs>
-
-    <path d="${eyeShape}" fill="var(--sclera)" />
-
-    <g clip-path="url(#${clipId})">
-      <circle cx="0" cy="0" r="${irisRadius}" 
-              fill="var(--iris)" fill-opacity="0.5"
-              stroke="var(--outline)" stroke-width="${t * 0.5}"/>
-      <ellipse cx="0" cy="0" rx="${pupilRx}" ry="${pupilRy}" 
-               fill="var(--outline)"/>
-    </g>
-
-    <path d="${lashShape}" fill="var(--outline)" />
-    <path d="${lowerLid}" fill="none" stroke="var(--outline)" 
-          stroke-width="${t * 0.35}" stroke-linecap="round"/>
-  `;
-}
-
-function render() {
-  const cx = 300;
-  const cy = 200;
-  const leftX = cx - state.eyeDistance / 2 - state.eyeWidth / 2;
-  const rightX = cx + state.eyeDistance / 2 + state.eyeWidth / 2;
-
-  svg.innerHTML = `
-    <g transform="translate(${leftX}, ${cy}) rotate(${state.eyeAngle})">
-      ${buildEye('leftClip')}
-    </g>
-    <g transform="translate(${rightX}, ${cy}) rotate(${-state.eyeAngle}) scale(-1, 1)">
-      ${buildEye('rightClip')}
-    </g>
-  `;
-}
-
-/* ==================================================================
- * 4. СЛАЙДЕРЫ
- * ================================================================== */
-function makeSlider(host, param) {
-  const row = document.createElement('div');
-  row.className = 'slider';
-
-  const id = `slider-${param.key}`;
-  row.innerHTML = `
-    <label for="${id}">${param.label}</label>
-    <input type="range" id="${id}" min="${param.min}" max="${param.max}" step="${param.step}" value="${state[param.key]}">
-    <output for="${id}">${formatValue(param, state[param.key])}</output>
-  `;
-
-  host.appendChild(row);
-
-  const input = row.querySelector('input');
-  const output = row.querySelector('output');
-
-  input.addEventListener('input', () => {
-    state[param.key] = parseFloat(input.value);
-    output.textContent = formatValue(param, state[param.key]);
-    render();
-  });
-
-  return () => {
-    input.value = state[param.key];
-    output.textContent = formatValue(param, state[param.key]);
-  };
-}
-
-function formatValue(param, value) {
-  if (param.unit) return `${value}${param.unit}`;
-  return Number.isInteger(param.step) ? value : value.toFixed(1);
-}
-
-// Создаём слайдеры
-const syncers = [];
-
-for (const p of SHAPE_PARAMS) {
-  syncers.push(makeSlider(document.getElementById('shape-sliders'), p));
-}
-
-for (const p of IRIS_PARAMS) {
-  syncers.push(makeSlider(document.getElementById('iris-sliders'), p));
-}
-
-for (const p of PUPIL_PARAMS) {
-  syncers.push(makeSlider(document.getElementById('pupil-sliders'), p));
-}
-
-for (const p of POSITION_PARAMS) {
-  syncers.push(makeSlider(document.getElementById('position-sliders'), p));
-}
-
-/* ==================================================================
- * 5. СБРОС
- * ================================================================== */
-document.getElementById('resetBtn').addEventListener('click', () => {
-  state = defaultState();
-  for (const sync of syncers) sync();
-  render();
-});
-
-/* ==================================================================
- * 6. МОБИЛЬНАЯ ПАНЕЛЬ
- * ================================================================== */
-const panel = document.getElementById('panel');
-const sheetHandle = document.getElementById('sheet-handle');
-const toggleBtn = document.getElementById('toggleBtn');
-
-function togglePanel() {
-  panel.classList.toggle('open');
-  const isOpen = panel.classList.contains('open');
-  sheetHandle.setAttribute('aria-expanded', String(isOpen));
-}
-
-sheetHandle.addEventListener('click', togglePanel);
-toggleBtn.addEventListener('click', togglePanel);
-
-/* ==================================================================
- * 7. ПЕРВЫЙ РЕНДЕР
- * ================================================================== */
-render();
-</script>
+  <script src="app.js" defer></script>
 </body>
 </html>
