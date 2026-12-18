@@ -1,139 +1,1404 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#121212">
-  <title>Редактор аниме-глаз</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100dvh; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a0a; color: #e0e0e0;
+  }
+  body { display: flex; flex-direction: column; }
+  #scene {
+    height: 55dvh; flex-shrink: 0; overflow: hidden;
+    position: relative; background: #0a0a0a;
+  }
+  #underlayBgImg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.7;
+    display: none;
+    transform-origin: center center;
+  }
+  #scene canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    position: relative;
+    z-index: 2;
+  }
+  #panel {
+    height: 45dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px 12px calc(96px + env(safe-area-inset-bottom, 0px)) 12px;
+    box-sizing: border-box; background: #111;
+  }
+  .reset-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  #resetBtn, .preset-btn {
+    padding: 8px 14px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    color: #e0e0e0;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  #resetBtn:hover, .preset-btn:hover {
+    background: rgba(74,158,255,0.2);
+    border-color: #4a9eff;
+  }
+  .preset-btn.active {
+    background: #4a9eff;
+    color: #ffffff;
+    border-color: #4a9eff;
+  }
+  .preset-btn.active:hover {
+    background: #5aa8ff;
+    border-color: #5aa8ff;
+  }
+  .checkboxes {
+    display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-bottom: 14px;
+  }
+  .checkboxes label {
+    display: flex; align-items: center; gap: 6px; font-size: 13px;
+    cursor: pointer; color: #cccccc; user-select: none;
+  }
+  .checkboxes input[type=checkbox] {
+    width: 16px; height: 16px; accent-color: #4a9eff; cursor: pointer;
+  }
+  details.section { border-top: 1px solid rgba(255,255,255,0.08); padding: 0; }
+  details.section:last-of-type { border-bottom: 1px solid rgba(255,255,255,0.08); }
+  details.section > summary {
+    cursor: pointer; list-style: none; padding: 10px 0;
+    font-size: 11px; color: #aaaaaa; text-transform: uppercase;
+    letter-spacing: 0.5px; user-select: none;
+    display: flex; align-items: center; gap: 8px;
+    transition: color 0.15s;
+  }
+  details.section > summary:hover { color: #e0e0e0; }
+  details.section > summary::-webkit-details-marker { display: none; }
+  details.section > summary::before {
+    content: '▸'; display: inline-block; color: #4a9eff; font-size: 10px;
+    transition: transform 0.15s; width: 10px; text-align: center;
+  }
+  details.section[open] > summary::before { transform: rotate(90deg); }
+  details.section > .section-body { padding-bottom: 12px; }
+  .sliders { display: flex; flex-direction: column; gap: 10px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .slider-row label { flex: 0 0 155px; color: #cccccc; }
+  .slider-row input[type=range] {
+    flex: 1; min-width: 0; accent-color: #4a9eff; cursor: pointer;
+  }
+  .slider-row input[type=color] {
+    width: 34px; height: 24px; padding: 0; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 4px; background: transparent; cursor: pointer;
+  }
+  .slider-row select {
+    flex: 1; min-width: 0;
+    background: #181818; color: #e0e0e0;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 4px; padding: 4px 6px; font-size: 13px;
+    cursor: pointer;
+  }
+  .slider-row .val {
+    flex: 0 0 50px; text-align: right; color: #888888; font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .section-check {
+    display: flex; align-items: center; gap: 6px; font-size: 12px;
+    color: #aaaaaa; margin-bottom: 10px; cursor: pointer; user-select: none;
+  }
+  .section-check input { accent-color: #4a9eff; cursor: pointer; }
+  .sub-title {
+    font-size: 10px; color: #666666; text-transform: uppercase;
+    letter-spacing: 0.5px; margin: 12px 0 6px;
+  }
+  .underlay-info {
+    font-size: 12px; color: #888888; margin-bottom: 10px;
+    word-break: break-all;
+  }
+  @media (max-width: 600px) {
+    .slider-row label { flex: 0 0 115px; font-size: 12px; }
+  }
+  #compass {
+    position: absolute;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    width: 10%; max-width: 80px; pointer-events: none; z-index: 10;
+  }
+  #compass svg { display: block; width: 100%; height: auto; }
+  #compass .label {
+    font-size: 9px; color: #888888; text-align: center; margin-top: 2px; line-height: 1.3;
+  }
+  #menuBtn {
+    position: absolute;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(20,20,20,0.85);
+    border: 1px solid rgba(255,255,255,0.15); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10; padding: 0;
+  }
+  #menuBtn .dot {
+    width: 4px; height: 4px; border-radius: 50%; background: #e0e0e0; margin: 0 1.5px;
+  }
+</style>
 </head>
 <body>
-  <main class="app">
-    <!-- Холст: SVG пустой; JS заполнит содержимое -->
-    <section class="canvas-wrap">
-      <svg id="eye-canvas"
-           viewBox="-280 -150 560 300"
-           preserveAspectRatio="xMidYMid meet"
-           role="img"
-           aria-label="Предпросмотр аниме-глаз"></svg>
-    </section>
+<div id="scene">
+  <img id="underlayBgImg" alt="">
+  <div id="compass">
+    <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="40" cy="40" r="34" fill="none" stroke="#8899aa" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7"/>
+      <line x1="40" y1="40" x2="40" y2="14" stroke="#4a9eff" stroke-width="2.5" stroke-linecap="round"/>
+      <polygon points="40,8 35,17 45,17" fill="#4a9eff"/>
+      <circle cx="40" cy="40" r="3" fill="#4a9eff"/>
+    </svg>
+    <div class="label">Лента, вид сверху</div>
+  </div>
+  <button id="menuBtn" aria-label="Меню">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </button>
+</div>
+<div id="panel">
+  <div class="reset-row">
+    <button class="preset-btn" id="btnTareme">Tareme</button>
+    <button class="preset-btn" id="btnTsurime">Tsurime</button>
+    <button id="resetBtn">Сброс к дефолту</button>
+  </div>
 
-    <!-- Панель параметров -->
-    <aside class="panel" id="panel" aria-label="Панель параметров">
-      <header class="panel-header">
-        <h1 class="title">Редактор глаз</h1>
-        <button type="button"
-                id="toggle-panel"
-                class="icon-btn"
-                aria-label="Свернуть панель"
-                aria-expanded="true"
-                aria-controls="controls">⚙</button>
-      </header>
+  <div class="checkboxes">
+    <label><input type="checkbox" id="chkEyeContour" checked> Контур глазного яблока</label>
+    <label><input type="checkbox" id="chkFullSurface" checked> Вся поверхность</label>
+  </div>
 
-      <form id="controls" class="controls" novalidate>
-        <!-- 1. Форма глаза -->
-        <fieldset>
-          <legend>Форма глаза</legend>
+  <details class="section" data-id="underlay" open>
+    <summary>Подложка</summary>
+    <div class="section-body">
+      <div class="reset-row" style="margin-bottom:10px;">
+        <button class="preset-btn" id="btnUnderlayLoad">Загрузить изображение</button>
+        <button class="preset-btn" id="btnUnderlayClear">Убрать</button>
+        <input type="file" id="underlayFile" accept="image/*" style="display:none;">
+      </div>
+      <div class="underlay-info" id="underlayInfo">Изображение не загружено</div>
+      <label class="section-check"><input type="checkbox" id="chkUnderlay" checked> Показать подложку</label>
+      <div class="sliders">
+        <div class="slider-row">
+          <label>Режим</label>
+          <select id="underlayMode">
+            <option value="ribbon">На ленту (3D)</option>
+            <option value="bg">Фон сцены (2D)</option>
+          </select>
+        </div>
+        <div class="slider-row"><label>Прозрачность</label><input type="range" id="sUnderlayOpacity" min="0.05" max="1" step="0.05" value="0.7"><span class="val" id="vUnderlayOpacity">0.70</span></div>
+        <div class="slider-row"><label>Масштаб</label><input type="range" id="sUnderlayScale" min="0.3" max="3" step="0.05" value="1"><span class="val" id="vUnderlayScale">1.00</span></div>
+        <div class="slider-row"><label>Смещение X</label><input type="range" id="sUnderlayOffX" min="-1" max="1" step="0.02" value="0"><span class="val" id="vUnderlayOffX">0.00</span></div>
+        <div class="slider-row"><label>Смещение Y</label><input type="range" id="sUnderlayOffY" min="-1" max="1" step="0.02" value="0"><span class="val" id="vUnderlayOffY">0.00</span></div>
+        <div class="slider-row"><label>Поворот, °</label><input type="range" id="sUnderlayRot" min="-180" max="180" step="1" value="0"><span class="val" id="vUnderlayRot">0°</span></div>
+      </div>
+    </div>
+  </details>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="eyeWidth">Ширина</label>
-              <span class="val" data-for="eyeWidth">120</span>
-            </div>
-            <input type="range" id="eyeWidth" name="eyeWidth"
-                   min="60" max="200" step="1" value="120"
-                   style="--p: 43%">
-          </div>
+  <details class="section" data-id="iris" open>
+    <summary>Радужка и зрачок</summary>
+    <div class="section-body">
+      <div class="sliders">
+        <div class="slider-row"><label>Ширина радужки</label><input type="range" id="sIrisW" min="0.15" max="0.45" step="0.005" value="0.25"><span class="val" id="vIrisW">0.250</span></div>
+        <div class="slider-row"><label>Высота радужки</label><input type="range" id="sIrisH" min="0.20" max="0.55" step="0.005" value="0.375"><span class="val" id="vIrisH">0.375</span></div>
+        <div class="slider-row"><label>Ширина зрачка</label><input type="range" id="sPupilW" min="0.03" max="0.20" step="0.005" value="0.0875"><span class="val" id="vPupilW">0.088</span></div>
+        <div class="slider-row"><label>Высота зрачка</label><input type="range" id="sPupilH" min="0.05" max="0.30" step="0.005" value="0.13125"><span class="val" id="vPupilH">0.131</span></div>
+      </div>
+    </div>
+  </details>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="eyeHeight">Высота</label>
-              <span class="val" data-for="eyeHeight">80</span>
-            </div>
-            <input type="range" id="eyeHeight" name="eyeHeight"
-                   min="40" max="150" step="1" value="80"
-                   style="--p: 36%">
-          </div>
+  <details class="section" data-id="gaze">
+    <summary>Направление взгляда</summary>
+    <div class="section-body">
+      <div class="sliders">
+        <div class="slider-row"><label>Взгляд по X</label><input type="range" id="sGazeX" min="-0.30" max="0.30" step="0.005" value="0"><span class="val" id="vGazeX">0.000</span></div>
+        <div class="slider-row"><label>Взгляд по Y</label><input type="range" id="sGazeY" min="-0.20" max="0.20" step="0.005" value="0"><span class="val" id="vGazeY">0.000</span></div>
+      </div>
+    </div>
+  </details>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="eyeTilt">Наклон</label>
-              <span class="val" data-for="eyeTilt">0°</span>
-            </div>
-            <input type="range" id="eyeTilt" name="eyeTilt"
-                   min="-30" max="30" step="1" value="0"
-                   style="--p: 50%">
-          </div>
+  <details class="section" data-id="position">
+    <summary>Положение глаз на сфере</summary>
+    <div class="section-body">
+      <div class="sliders">
+        <div class="slider-row"><label>Межглазное расстояние</label><input type="range" id="sEyePhi" min="3" max="25" step="0.5" value="12"><span class="val" id="vEyePhi">12.0°</span></div>
+        <div class="slider-row"><label>Высота глаз</label><input type="range" id="sEyeHeight" min="-0.5" max="0.5" step="0.02" value="0"><span class="val" id="vEyeHeight">0.00</span></div>
+      </div>
+    </div>
+  </details>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="outlineThickness">Контур</label>
-              <span class="val" data-for="outlineThickness">3</span>
-            </div>
-            <input type="range" id="outlineThickness" name="outlineThickness"
-                   min="1" max="10" step="0.5" value="3"
-                   style="--p: 22%">
-          </div>
-        </fieldset>
+  <details class="section" data-id="shape" open>
+    <summary>Форма контура</summary>
+    <div class="section-body">
+      <div class="sliders">
+        <div class="slider-row"><label>Наклон верхнего ребра</label><input type="range" id="sTopTilt" min="-0.15" max="0.15" step="0.005" value="0"><span class="val" id="vTopTilt">0.000</span></div>
+        <div class="slider-row"><label>Наклон нижнего ребра</label><input type="range" id="sBottomTilt" min="-0.15" max="0.15" step="0.005" value="0"><span class="val" id="vBottomTilt">0.000</span></div>
+        <div class="slider-row"><label>Острота уголков</label><input type="range" id="sCornerSharp" min="0.7" max="1.3" step="0.02" value="1"><span class="val" id="vCornerSharp">1.00</span></div>
+        <div class="slider-row"><label>Высота верхней дуги</label><input type="range" id="sTopArc" min="0.5" max="1.5" step="0.02" value="1"><span class="val" id="vTopArc">1.00</span></div>
+        <div class="slider-row"><label>Высота нижней дуги</label><input type="range" id="sBotArc" min="0.5" max="1.5" step="0.02" value="1"><span class="val" id="vBotArc">1.00</span></div>
+      </div>
+    </div>
+  </details>
 
-        <!-- 2. Радужка -->
-        <fieldset>
-          <legend>Радужка</legend>
-          <div class="field">
-            <div class="field-head">
-              <label for="irisSize">Размер</label>
-              <span class="val" data-for="irisSize">60</span>
-            </div>
-            <input type="range" id="irisSize" name="irisSize"
-                   min="20" max="100" step="1" value="60"
-                   style="--p: 50%">
-          </div>
-        </fieldset>
+  <details class="section" data-id="lashes">
+    <summary>Ресницы</summary>
+    <div class="section-body">
+      <label class="section-check"><input type="checkbox" id="chkLash" checked> Показать ресницы</label>
+      <div class="sliders">
+        <div class="slider-row"><label>Цвет ресниц</label><input type="color" id="cLash" value="#ffffff"></div>
+      </div>
 
-        <!-- 3. Зрачок -->
-        <fieldset>
-          <legend>Зрачок</legend>
+      <div class="sub-title">Верхняя часть</div>
+      <div class="sliders">
+        <div class="slider-row"><label>Толщина (у виска)</label><input type="range" id="sLashThick" min="0.01" max="0.18" step="0.005" value="0.085"><span class="val" id="vLashThick">0.085</span></div>
+        <div class="slider-row"><label>Толщина у начала</label><input type="range" id="sLashStart" min="0" max="0.03" step="0.001" value="0.004"><span class="val" id="vLashStart">0.004</span></div>
+        <div class="slider-row"><label>Пик толщины (0..1)</label><input type="range" id="sLashPeak" min="0.3" max="1.0" step="0.02" value="0.80"><span class="val" id="vLashPeak">0.80</span></div>
+        <div class="slider-row"><label>Длина крыла</label><input type="range" id="sLashWingLen" min="0" max="0.40" step="0.005" value="0.16"><span class="val" id="vLashWingLen">0.160</span></div>
+        <div class="slider-row"><label>Угол крыла, °</label><input type="range" id="sLashWingAng" min="-30" max="60" step="1" value="22"><span class="val" id="vLashWingAng">22°</span></div>
+      </div>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="pupilSize">Размер</label>
-              <span class="val" data-for="pupilSize">25</span>
-            </div>
-            <input type="range" id="pupilSize" name="pupilSize"
-                   min="5" max="60" step="1" value="25"
-                   style="--p: 36%">
-          </div>
+      <div class="sub-title">Нижняя часть</div>
+      <div class="sliders">
+        <div class="slider-row"><label>Толщина</label><input type="range" id="sLowerThick" min="0.005" max="0.12" step="0.005" value="0.04"><span class="val" id="vLowerThick">0.040</span></div>
+      </div>
+    </div>
+  </details>
 
-          <div class="field">
-            <div class="field-head">
-              <label for="pupilShape">Форма</label>
-              <span class="val" data-for="pupilShape">0%</span>
-            </div>
-            <input type="range" id="pupilShape" name="pupilShape"
-                   min="0" max="100" step="1" value="0"
-                   style="--p: 0%">
-          </div>
-        </fieldset>
+  <details class="section" data-id="crease">
+    <summary>Складка над верхним веком</summary>
+    <div class="section-body">
+      <label class="section-check"><input type="checkbox" id="chkCrease" checked> Показать складку</label>
+      <div class="sliders">
+        <div class="slider-row"><label>Смещение вверх</label><input type="range" id="sCreaseOff" min="0.02" max="0.25" step="0.005" value="0.085"><span class="val" id="vCreaseOff">0.085</span></div>
+        <div class="slider-row"><label>Толщина складки</label><input type="range" id="sCreaseThick" min="0.004" max="0.06" step="0.002" value="0.02"><span class="val" id="vCreaseThick">0.020</span></div>
+        <div class="slider-row"><label>Длина складки (доля века)</label><input type="range" id="sCreaseLen" min="0.1" max="1.0" step="0.02" value="0.5"><span class="val" id="vCreaseLen">0.50</span></div>
+        <div class="slider-row"><label>Цвет складки</label><input type="color" id="cCrease" value="#ffffff"></div>
+      </div>
+    </div>
+  </details>
 
-        <!-- 4. Расположение -->
-        <fieldset>
-          <legend>Расположение</legend>
-          <div class="field">
-            <div class="field-head">
-              <label for="eyeGap">Расстояние</label>
-              <span class="val" data-for="eyeGap">100</span>
-            </div>
-            <input type="range" id="eyeGap" name="eyeGap"
-                   min="50" max="200" step="1" value="100"
-                   style="--p: 33%">
-          </div>
-        </fieldset>
+  <details class="section" data-id="brow">
+    <summary>Брови</summary>
+    <div class="section-body">
+      <label class="section-check"><input type="checkbox" id="chkBrow" checked> Показать брови</label>
+      <div class="sliders">
+        <div class="slider-row"><label>Высота брови</label><input type="range" id="sBrowY" min="0.35" max="0.90" step="0.01" value="0.54"><span class="val" id="vBrowY">0.54</span></div>
+        <div class="slider-row"><label>Длина (к виску)</label><input type="range" id="sBrowLen" min="0.3" max="2.5" step="0.02" value="1.25"><span class="val" id="vBrowLen">1.25</span></div>
+        <div class="slider-row"><label>Дуга брови</label><input type="range" id="sBrowArch" min="0" max="0.20" step="0.005" value="0.07"><span class="val" id="vBrowArch">0.070</span></div>
+        <div class="slider-row"><label>Наклон брови</label><input type="range" id="sBrowTilt" min="-0.15" max="0.15" step="0.005" value="0"><span class="val" id="vBrowTilt">0.000</span></div>
+        <div class="slider-row"><label>Толщина у носа</label><input type="range" id="sBrowInThick" min="0.005" max="0.25" step="0.002" value="0.10"><span class="val" id="vBrowInThick">0.100</span></div>
+        <div class="slider-row"><label>Толщина у виска</label><input type="range" id="sBrowOutThick" min="0" max="0.15" step="0.001" value="0.01"><span class="val" id="vBrowOutThick">0.010</span></div>
+        <div class="slider-row"><label>Длина хвостика</label><input type="range" id="sBrowTailLen" min="0" max="0.4" step="0.005" value="0"><span class="val" id="vBrowTailLen">0.000</span></div>
+        <div class="slider-row"><label>Угол хвостика, °</label><input type="range" id="sBrowTailAng" min="-30" max="60" step="1" value="25"><span class="val" id="vBrowTailAng">25°</span></div>
+        <div class="slider-row"><label>Цвет брови</label><input type="color" id="cBrow" value="#ffffff"></div>
+      </div>
+    </div>
+  </details>
+</div>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function() {
+  'use strict';
 
-        <button type="button" id="reset-btn" class="reset-btn">Сбросить всё</button>
-      </form>
-    </aside>
-  </main>
+  var sceneEl = document.getElementById('scene');
+  var renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(sceneEl.clientWidth, sceneEl.clientHeight);
+  renderer.setClearColor(0x0a0a0a, 0);
+  renderer.autoClearStencil = true;
+  sceneEl.appendChild(renderer.domElement);
 
-  <script src="app.js" defer></script>
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, sceneEl.clientWidth / sceneEl.clientHeight, 0.1, 200);
+  camera.position.set(0, 3, 10);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 5;
+  controls.maxDistance = 30;
+  controls.target.set(0, 0, 0);
+  controls.update();
+
+  var R = 4;
+
+  // ============================================================
+  // DASHED SPHERE
+  // ============================================================
+  var dashMat = new THREE.LineDashedMaterial({
+    color: 0x8899aa, transparent: true, opacity: 0.5,
+    dashSize: 0.5, gapSize: 0.3, depthWrite: false
+  });
+  var SEG = 128;
+  var eqPts = [];
+  for (var i = 0; i <= SEG; i++) {
+    var t = (i / SEG) * Math.PI * 2;
+    eqPts.push(new THREE.Vector3(Math.cos(t) * R, 0, Math.sin(t) * R));
+  }
+  var equatorLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(eqPts), dashMat);
+  equatorLine.computeLineDistances();
+  scene.add(equatorLine);
+
+  var merPts = [];
+  for (var j = 0; j <= SEG; j++) {
+    var theta = (j / SEG) * Math.PI;
+    merPts.push(new THREE.Vector3(0, Math.cos(theta) * R, Math.sin(theta) * R));
+  }
+  var meridianLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(merPts), dashMat);
+  meridianLine.computeLineDistances();
+  scene.add(meridianLine);
+
+  // ============================================================
+  // RIBBON
+  // ============================================================
+  var ribbonGeo = new THREE.SphereGeometry(
+    R * 1.002, 64, 32,
+    3 * Math.PI / 8, Math.PI / 4,
+    (90 - 13.5) * Math.PI / 180, 27 * Math.PI / 180
+  );
+  var ribbon = new THREE.Mesh(ribbonGeo, new THREE.MeshBasicMaterial({
+    color: 0x4a9eff, transparent: true, opacity: 0.15,
+    side: THREE.DoubleSide, depthWrite: false
+  }));
+  ribbon.renderOrder = 2;
+  scene.add(ribbon);
+
+  // ============================================================
+  // UNDERLAY (3D on ribbon)
+  // ============================================================
+  var underlayGeo = new THREE.SphereGeometry(
+    R * 1.001, 64, 32,
+    3 * Math.PI / 8, Math.PI / 4,
+    (90 - 13.5) * Math.PI / 180, 27 * Math.PI / 180
+  );
+  var underlayMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.7,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    depthTest: false
+  });
+  var underlayMesh = new THREE.Mesh(underlayGeo, underlayMat);
+  underlayMesh.renderOrder = 1;
+  underlayMesh.visible = false;
+  scene.add(underlayMesh);
+
+  var bgImg = document.getElementById('underlayBgImg');
+  var underlayInfo = document.getElementById('underlayInfo');
+
+  var underlayParams = {
+    visible: true,
+    mode: 'ribbon',
+    opacity: 0.7,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0,
+    rotation: 0
+  };
+  var underlayTex = null;
+  var currentUnderlayUrl = null;
+  var hasUnderlay = false;
+
+  function applyUnderlayTransform() {
+    var offX = underlayParams.offsetX;
+    var offY = underlayParams.offsetY;
+    var scale = underlayParams.scale;
+    var rotDeg = underlayParams.rotation;
+
+    if (underlayTex) {
+      underlayTex.repeat.set(scale, scale);
+      underlayTex.offset.set(-offX, -offY);
+      underlayTex.rotation = -rotDeg * Math.PI / 180;
+    }
+    underlayMat.opacity = underlayParams.opacity;
+
+    if (bgImg) {
+      bgImg.style.opacity = underlayParams.opacity;
+      bgImg.style.transform =
+        'translate(' + (offX * 100) + '%, ' + (-offY * 100) + '%) ' +
+        'scale(' + scale + ') ' +
+        'rotate(' + (-rotDeg) + 'deg)';
+    }
+  }
+
+  function updateUnderlayVisibility() {
+    var show = hasUnderlay && underlayParams.visible;
+    if (underlayParams.mode === 'ribbon') {
+      underlayMesh.visible = show;
+      bgImg.style.display = 'none';
+    } else {
+      underlayMesh.visible = false;
+      bgImg.style.display = show ? 'block' : 'none';
+    }
+  }
+
+  function clearUnderlay() {
+    hasUnderlay = false;
+    if (currentUnderlayUrl) {
+      URL.revokeObjectURL(currentUnderlayUrl);
+      currentUnderlayUrl = null;
+    }
+    if (underlayTex) {
+      underlayTex.dispose();
+      underlayTex = null;
+    }
+    underlayMat.map = null;
+    underlayMat.needsUpdate = true;
+    underlayMesh.visible = false;
+    bgImg.removeAttribute('src');
+    bgImg.style.display = 'none';
+    underlayInfo.textContent = 'Изображение не загружено';
+  }
+
+  function loadUnderlayFromFile(file) {
+    if (!file) return;
+    if (currentUnderlayUrl) URL.revokeObjectURL(currentUnderlayUrl);
+    currentUnderlayUrl = URL.createObjectURL(file);
+
+    var url = currentUnderlayUrl;
+    var img = new Image();
+    img.onload = function() {
+      if (underlayTex) underlayTex.dispose();
+      underlayTex = new THREE.Texture(img);
+      underlayTex.encoding = THREE.sRGBEncoding;
+      underlayTex.center.set(0.5, 0.5);
+      underlayTex.wrapS = THREE.ClampToEdgeWrapping;
+      underlayTex.wrapT = THREE.ClampToEdgeWrapping;
+      underlayTex.needsUpdate = true;
+
+      underlayMat.map = underlayTex;
+      underlayMat.needsUpdate = true;
+
+      bgImg.src = url;
+
+      hasUnderlay = true;
+      underlayInfo.textContent = file.name + ' (' + img.width + '×' + img.height + ')';
+      applyUnderlayTransform();
+      updateUnderlayVisibility();
+    };
+    img.onerror = function() {
+      underlayInfo.textContent = 'Не удалось загрузить изображение';
+      clearUnderlay();
+    };
+    img.src = url;
+  }
+
+  document.getElementById('btnUnderlayLoad').addEventListener('click', function() {
+    document.getElementById('underlayFile').click();
+  });
+
+  document.getElementById('btnUnderlayClear').addEventListener('click', function() {
+    clearUnderlay();
+  });
+
+  document.getElementById('underlayFile').addEventListener('change', function(e) {
+    var file = e.target.files && e.target.files[0];
+    if (file) loadUnderlayFromFile(file);
+    e.target.value = '';
+  });
+
+  document.getElementById('chkUnderlay').addEventListener('change', function(e) {
+    underlayParams.visible = e.target.checked;
+    updateUnderlayVisibility();
+  });
+
+  document.getElementById('underlayMode').addEventListener('change', function(e) {
+    underlayParams.mode = e.target.value;
+    updateUnderlayVisibility();
+  });
+
+  // Underlay sliders
+  function bindUnderlaySlider(id, valId, key, dec, suffix) {
+    var el = document.getElementById(id);
+    var valEl = document.getElementById(valId);
+    el.addEventListener('input', function() {
+      var v = parseFloat(el.value);
+      underlayParams[key] = v;
+      valEl.textContent = v.toFixed(dec) + suffix;
+      applyUnderlayTransform();
+    });
+    valEl.textContent = parseFloat(el.value).toFixed(dec) + suffix;
+  }
+  bindUnderlaySlider('sUnderlayOpacity', 'vUnderlayOpacity', 'opacity', 2, '');
+  bindUnderlaySlider('sUnderlayScale',   'vUnderlayScale',   'scale',   2, '');
+  bindUnderlaySlider('sUnderlayOffX',    'vUnderlayOffX',    'offsetX', 2, '');
+  bindUnderlaySlider('sUnderlayOffY',    'vUnderlayOffY',    'offsetY', 2, '');
+  bindUnderlaySlider('sUnderlayRot',     'vUnderlayRot',     'rotation', 0, '°');
+
+  // ============================================================
+  // SHARED UNIT GEOMETRIES
+  // ============================================================
+  var irisGeo = new THREE.CircleGeometry(1, 48);
+  var irisCurve = new THREE.EllipseCurve(0, 0, 1, 1, 0, Math.PI * 2);
+  var irisLineGeo = new THREE.BufferGeometry().setFromPoints(
+    irisCurve.getPoints(64).map(function(p) { return new THREE.Vector3(p.x, p.y, 0); })
+  );
+  var pupilGeo = new THREE.CircleGeometry(1, 32);
+
+  // ============================================================
+  // PARAMS
+  // ============================================================
+  var DEFAULT_PARAMS = {
+    irisW: 0.25, irisH: 0.375,
+    pupilW: 0.0875, pupilH: 0.13125,
+    gazeX: 0, gazeY: 0,
+    eyePhi: 12, eyeHeight: 0,
+    topTilt: 0, bottomTilt: 0,
+    cornerSharpness: 1, topArcHeight: 1, bottomArcHeight: 1,
+    lashVisible: true, lashColor: '#ffffff',
+    lashThickness: 0.085, lashStartThickness: 0.004,
+    lashPeak: 0.80, lashWingLen: 0.16, lashWingAngle: 22,
+    lowerLashThickness: 0.04,
+    creaseVisible: true, creaseOffset: 0.085, creaseThickness: 0.02,
+    creaseLength: 0.5, creaseColor: '#ffffff',
+    browVisible: true,
+    browY: 0.54, browLength: 1.25,
+    browArch: 0.07, browTilt: 0,
+    browInnerThick: 0.10, browOuterThick: 0.01,
+    browTailLen: 0, browTailAngle: 25,
+    browColor: '#ffffff'
+  };
+  var params = Object.assign({}, DEFAULT_PARAMS);
+
+  // ============================================================
+  // PRESETS
+  // ============================================================
+  var PRESET_TAREME = {
+    topTilt: -0.08,
+    bottomTilt: 0.06,
+    cornerSharpness: 0.90,
+    topArcHeight: 1.10,
+    bottomArcHeight: 1.10,
+    lashWingAngle: -15,
+    lashWingLen: 0.12,
+    lashPeak: 0.70,
+    lashThickness: 0.075,
+    lashStartThickness: 0.004,
+    lowerLashThickness: 0.050,
+    creaseOffset: 0.100,
+    creaseLength: 0.45,
+    creaseThickness: 0.020,
+    browTilt: -0.06,
+    browArch: 0.10,
+    browY: 0.56,
+    browLength: 1.20,
+    browInnerThick: 0.10,
+    browOuterThick: 0.01,
+    browTailLen: 0,
+    browTailAngle: 25,
+    irisW: 0.27,
+    irisH: 0.42,
+    pupilW: 0.09,
+    pupilH: 0.14
+  };
+
+  var PRESET_TSURIME = {
+    topTilt: 0.10,
+    bottomTilt: -0.06,
+    cornerSharpness: 1.10,
+    topArcHeight: 0.90,
+    bottomArcHeight: 0.90,
+    lashWingAngle: 35,
+    lashWingLen: 0.20,
+    lashPeak: 0.90,
+    lashThickness: 0.095,
+    lashStartThickness: 0.004,
+    lowerLashThickness: 0.030,
+    creaseOffset: 0.060,
+    creaseLength: 0.55,
+    creaseThickness: 0.020,
+    browTilt: 0.08,
+    browArch: 0.04,
+    browY: 0.50,
+    browLength: 1.30,
+    browInnerThick: 0.12,
+    browOuterThick: 0.02,
+    browTailLen: 0.15,
+    browTailAngle: 30,
+    irisW: 0.23,
+    irisH: 0.34,
+    pupilW: 0.08,
+    pupilH: 0.12
+  };
+
+  var SHAPE_KEYS = {
+    topTilt: true, bottomTilt: true, cornerSharpness: true,
+    topArcHeight: true, bottomArcHeight: true,
+    lashThickness: true, lashStartThickness: true, lashPeak: true,
+    lashWingLen: true, lashWingAngle: true, lowerLashThickness: true,
+    creaseOffset: true, creaseThickness: true, creaseLength: true,
+    browY: true, browLength: true, browArch: true, browTilt: true,
+    browInnerThick: true, browOuterThick: true, browTailLen: true, browTailAngle: true,
+    irisW: true, irisH: true, pupilW: true, pupilH: true
+  };
+
+  var activePreset = null;
+
+  var lashMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 1,
+    side: THREE.DoubleSide, depthWrite: false, depthTest: false
+  });
+  var creaseMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 1,
+    side: THREE.DoubleSide, depthWrite: false, depthTest: false
+  });
+  var browMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 1,
+    side: THREE.DoubleSide, depthWrite: false, depthTest: false
+  });
+
+  var cWhite = new THREE.Color(0xffffff);
+  var cGreen = new THREE.Color(0x00ff88);
+  var cBlue  = new THREE.Color(0x4a9eff);
+
+  // ============================================================
+  // CANONICAL LID
+  // ============================================================
+  function getCanonicalLid() {
+    var cornerX = 0.50 * params.cornerSharpness;
+    var topY = 0.30 * params.topArcHeight;
+    var botY = 0.30 * params.bottomArcHeight;
+    return {
+      A: [ cornerX, 0],
+      B: [ 0.28, topY - params.topTilt],
+      C: [-0.28, topY + params.topTilt],
+      D: [-cornerX, 0],
+      E: [ 0.28, -botY + params.bottomTilt],
+      F: [-0.28, -botY - params.bottomTilt]
+    };
+  }
+
+  function getCanonicalTopCurve() {
+    var L = getCanonicalLid();
+    return new THREE.SplineCurve([
+      new THREE.Vector2(L.A[0], L.A[1]),
+      new THREE.Vector2(L.B[0], L.B[1]),
+      new THREE.Vector2(L.C[0], L.C[1]),
+      new THREE.Vector2(L.D[0], L.D[1])
+    ]);
+  }
+
+  function getCanonicalBottomCurve() {
+    var L = getCanonicalLid();
+    return new THREE.SplineCurve([
+      new THREE.Vector2(L.A[0], L.A[1]),
+      new THREE.Vector2(L.E[0], L.E[1]),
+      new THREE.Vector2(L.F[0], L.F[1]),
+      new THREE.Vector2(L.D[0], L.D[1])
+    ]);
+  }
+
+  function lidPos(t, curve) {
+    if (!curve) curve = getCanonicalTopCurve();
+    var p = curve.getPoint(Math.max(0, Math.min(1, t)));
+    return [p.x, p.y];
+  }
+
+  function lidFrame(t, curve) {
+    if (!curve) curve = getCanonicalTopCurve();
+    var eps = 0.004;
+    var p1 = lidPos(Math.max(0, t - eps), curve);
+    var p2 = lidPos(Math.min(1, t + eps), curve);
+    var tx = p2[0] - p1[0], ty = p2[1] - p1[1];
+    var len = Math.hypot(tx, ty) || 1;
+    tx /= len; ty /= len;
+    var p = lidPos(t, curve);
+    var nx = ty, ny = -tx;
+    if (ny < 0) { nx = -nx; ny = -ny; }
+    return { x: p[0], y: p[1], nx: nx, ny: ny };
+  }
+
+  function cleanPoly(poly) {
+    var clean = [poly[0]];
+    for (var i = 1; i < poly.length; i++) {
+      var a = clean[clean.length - 1], b = poly[i];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-5) clean.push(b);
+    }
+    return clean;
+  }
+
+  function createShapeGeo(poly, sign) {
+    var shape = new THREE.Shape();
+    shape.moveTo(sign * poly[0][0], poly[0][1]);
+    for (var i = 1; i < poly.length; i++) {
+      shape.lineTo(sign * poly[i][0], poly[i][1]);
+    }
+    shape.closePath();
+    return new THREE.ShapeGeometry(shape);
+  }
+
+  // ============================================================
+  // UNIFIED LASH POLYGON
+  // ============================================================
+  function buildUnifiedLashPoly() {
+    var N = 32;
+    var topCurve = getCanonicalTopCurve();
+    var botCurve = getCanonicalBottomCurve();
+
+    var startTh = Math.max(0.0005, params.lashStartThickness);
+    var maxTopTh = params.lashThickness;
+    var peak = Math.max(0.05, Math.min(1, params.lashPeak));
+    var maxBotTh = Math.max(0.0005, params.lowerLashThickness);
+
+    function topThAt(t) {
+      if (t <= peak) {
+        var u = t / peak;
+        return startTh + (maxTopTh - startTh) * Math.pow(u, 2.2);
+      }
+      return maxTopTh;
+    }
+    function botThAt(t) {
+      var s = Math.min(maxBotTh, startTh);
+      return s + (maxBotTh - s) * Math.pow(t, 1.5);
+    }
+
+    var topOuter = [];
+    for (var i = 0; i <= N; i++) {
+      var t = i / N;
+      var f = lidFrame(t, topCurve);
+      var th = topThAt(t);
+      topOuter.push([f.x + f.nx * th, f.y + f.ny * th]);
+    }
+
+    var botOuter = [];
+    for (var i = 0; i <= N; i++) {
+      var t = 1 - i / N;
+      var f = lidFrame(t, botCurve);
+      var nx = -f.nx, ny = -f.ny;
+      var th = botThAt(t);
+      botOuter.push([f.x + nx * th, f.y + ny * th]);
+    }
+
+    var botInner = [];
+    for (var i = 0; i <= N; i++) {
+      var t = i / N;
+      var f = lidFrame(t, botCurve);
+      botInner.push([f.x, f.y]);
+    }
+    var topInner = [];
+    for (var i = 0; i <= N; i++) {
+      var t = 1 - i / N;
+      var f = lidFrame(t, topCurve);
+      topInner.push([f.x, f.y]);
+    }
+
+    var dTop = topOuter[topOuter.length - 1];
+    var wingAng = params.lashWingAngle * Math.PI / 180;
+    var wingLen = params.lashWingLen;
+    var hasWing = wingLen > 0.001;
+    var wingTip = [
+      dTop[0] - Math.cos(wingAng) * wingLen,
+      dTop[1] + Math.sin(wingAng) * wingLen
+    ];
+
+    var poly = [];
+    for (var i = 0; i < topOuter.length; i++) poly.push(topOuter[i]);
+    if (hasWing) poly.push(wingTip);
+    for (var i = 0; i < botOuter.length; i++) poly.push(botOuter[i]);
+    for (var i = 0; i < botInner.length; i++) poly.push(botInner[i]);
+    for (var i = 0; i < topInner.length; i++) poly.push(topInner[i]);
+
+    return cleanPoly(poly);
+  }
+
+  function buildUnifiedLashGeom(mirror) {
+    var sign = mirror ? -1 : 1;
+    return createShapeGeo(buildUnifiedLashPoly(), sign);
+  }
+
+  // ============================================================
+  // CREASE GEOMETRY
+  // ============================================================
+  function buildCreaseGeom(mirror) {
+    var sign = mirror ? -1 : 1;
+    var N = 32;
+    var off = params.creaseOffset;
+    var thMax = params.creaseThickness;
+    var topCurve = getCanonicalTopCurve();
+
+    var tStart = 0.05;
+    var tEnd = Math.min(0.95, tStart + params.creaseLength);
+
+    var centers = [];
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      var t = tStart + (tEnd - tStart) * u;
+      var f = lidFrame(t, topCurve);
+      centers.push([f.x, f.y + off]);
+    }
+
+    function normalAt(i) {
+      var a = centers[Math.max(0, i - 1)];
+      var b = centers[Math.min(N, i + 1)];
+      var tx = b[0] - a[0], ty = b[1] - a[1];
+      var l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      var nx = ty, ny = -tx;
+      if (ny < 0) { nx = -nx; ny = -ny; }
+      return [nx, ny];
+    }
+
+    var topPts = [], botPts = [];
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      var c = centers[i];
+      var env = Math.sin(Math.PI * u);
+      var th = thMax * env;
+      var n = normalAt(i);
+      topPts.push([c[0] + n[0] * th * 0.5, c[1] + n[1] * th * 0.5]);
+      botPts.push([c[0] - n[0] * th * 0.5, c[1] - n[1] * th * 0.5]);
+    }
+
+    var poly = [];
+    for (var i = 0; i <= N; i++) poly.push(topPts[i]);
+    for (var i = N - 1; i >= 0; i--) poly.push(botPts[i]);
+
+    return createShapeGeo(cleanPoly(poly), sign);
+  }
+
+  // ============================================================
+  // BROW GEOMETRY
+  // ============================================================
+  function buildBrowGeom(mirror) {
+    var sign = mirror ? -1 : 1;
+    var N = 40;
+    var len = params.browLength;
+    var x0 = 0.55;
+    var x1 = 0.55 - len;
+
+    var tailLen = params.browTailLen;
+    var tailAngRad = params.browTailAngle * Math.PI / 180;
+
+    var thicknessBoost = 1;
+    if (len < 0.7) {
+      thicknessBoost = Math.min(2.5, 0.7 / len);
+    }
+
+    function centerCurve(u) {
+      var x = x0 + (x1 - x0) * u;
+      var arch = params.browArch * Math.sin(Math.PI * u);
+      var tilt = params.browTilt * (u - 0.5);
+
+      var flick = 0;
+      if (tailLen > 0.001 && u > 0.75) {
+        var t = (u - 0.75) / 0.25;
+        flick = tailLen * Math.sin(Math.PI / 2 * t);
+      }
+      var dx = -flick * Math.cos(tailAngRad);
+      var dy =  flick * Math.sin(tailAngRad);
+
+      return [x + dx, params.browY + arch + tilt + dy];
+    }
+
+    function thicknessAt(u) {
+      var envelope = Math.sin(Math.PI * u);
+      var base = params.browInnerThick * (1 - u) + params.browOuterThick * u;
+      return envelope * base * thicknessBoost;
+    }
+
+    function normalAt(u) {
+      var eps = 0.005;
+      var p1 = centerCurve(Math.max(0, u - eps));
+      var p2 = centerCurve(Math.min(1, u + eps));
+      var tx = p2[0] - p1[0], ty = p2[1] - p1[1];
+      var l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      var nx = ty, ny = -tx;
+      if (ny < 0) { nx = -nx; ny = -ny; }
+      return [nx, ny];
+    }
+
+    var topPts = [], botPts = [];
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      var c = centerCurve(u);
+      var half = thicknessAt(u) * 0.5;
+      var n = normalAt(u);
+      topPts.push([c[0] + n[0] * half, c[1] + n[1] * half]);
+      botPts.push([c[0] - n[0] * half, c[1] - n[1] * half]);
+    }
+
+    var poly = [];
+    for (var i = 0; i <= N; i++) poly.push(topPts[i]);
+    for (var i = N - 1; i >= 0; i--) poly.push(botPts[i]);
+
+    return createShapeGeo(cleanPoly(poly), sign);
+  }
+
+  // ============================================================
+  // EYE CONTOUR + STENCIL MASK
+  // ============================================================
+  function buildEyeGeoms(mirror) {
+    var sign = mirror ? -1 : 1;
+    var cornerX = 0.50 * params.cornerSharpness;
+    var topY = 0.30 * params.topArcHeight;
+    var botY = 0.30 * params.bottomArcHeight;
+
+    var pts = [
+      [sign * (-cornerX), 0],
+      [sign * (-0.28), topY + params.topTilt],
+      [sign * ( 0.28), topY - params.topTilt],
+      [sign * ( cornerX), 0],
+      [sign * ( 0.28), -botY + params.bottomTilt],
+      [sign * (-0.28), -botY - params.bottomTilt]
+    ];
+
+    var shape = new THREE.Shape();
+    shape.moveTo(pts[0][0], pts[0][1]);
+    shape.splineThru([
+      new THREE.Vector2(pts[1][0], pts[1][1]),
+      new THREE.Vector2(pts[2][0], pts[2][1]),
+      new THREE.Vector2(pts[3][0], pts[3][1])
+    ]);
+    shape.splineThru([
+      new THREE.Vector2(pts[4][0], pts[4][1]),
+      new THREE.Vector2(pts[5][0], pts[5][1]),
+      new THREE.Vector2(pts[0][0], pts[0][1])
+    ]);
+    shape.closePath();
+    var geo = new THREE.ShapeGeometry(shape, 48);
+
+    var topCurve = new THREE.SplineCurve([
+      new THREE.Vector2(pts[0][0], pts[0][1]),
+      new THREE.Vector2(pts[1][0], pts[1][1]),
+      new THREE.Vector2(pts[2][0], pts[2][1]),
+      new THREE.Vector2(pts[3][0], pts[3][1])
+    ]);
+    var botCurve = new THREE.SplineCurve([
+      new THREE.Vector2(pts[3][0], pts[3][1]),
+      new THREE.Vector2(pts[4][0], pts[4][1]),
+      new THREE.Vector2(pts[5][0], pts[5][1]),
+      new THREE.Vector2(pts[0][0], pts[0][1])
+    ]);
+
+    var N = 64;
+    var topSamples = topCurve.getPoints(N);
+    var botSamples = botCurve.getPoints(N);
+    var sideFrac = 0.16;
+
+    var pos = [], col = [];
+    function pushSeg(a, b, color) {
+      pos.push(a.x, a.y, 0.002, b.x, b.y, 0.002);
+      col.push(color.r, color.g, color.b, color.r, color.g, color.b);
+    }
+
+    for (var i = 0; i < N; i++) {
+      var u = (i + 0.5) / N;
+      var color = (u < sideFrac || u > 1 - sideFrac) ? cBlue : cWhite;
+      pushSeg(topSamples[i], topSamples[i + 1], color);
+    }
+    for (var i = 0; i < N; i++) {
+      var u = (i + 0.5) / N;
+      var color = (u < sideFrac || u > 1 - sideFrac) ? cBlue : cGreen;
+      pushSeg(botSamples[i], botSamples[i + 1], color);
+    }
+
+    var contourGeo = new THREE.BufferGeometry();
+    contourGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    contourGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+
+    return { geo: geo, contourGeo: contourGeo };
+  }
+
+  // ============================================================
+  // EYE FACTORY
+  // ============================================================
+  var eyes = [];
+
+  function createEye(isRight, stencilRef, renderBase) {
+    var mirror = isRight;
+    var geomSet = buildEyeGeoms(mirror);
+    var group = new THREE.Group();
+
+    var mask = new THREE.Mesh(geomSet.geo, new THREE.MeshBasicMaterial({
+      colorWrite: false, depthWrite: false, depthTest: false,
+      side: THREE.DoubleSide,
+      stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc,
+      stencilRef: stencilRef,
+      stencilZPass: THREE.ReplaceStencilOp,
+      stencilFail: THREE.ReplaceStencilOp,
+      stencilZFail: THREE.ReplaceStencilOp
+    }));
+    mask.renderOrder = renderBase;
+    group.add(mask);
+
+    var iris = new THREE.Mesh(irisGeo, new THREE.MeshBasicMaterial({
+      color: 0x1a2a6c, transparent: true, opacity: 0.9,
+      side: THREE.DoubleSide, depthWrite: false, depthTest: false,
+      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: stencilRef,
+      stencilZPass: THREE.KeepStencilOp,
+      stencilFail: THREE.KeepStencilOp,
+      stencilZFail: THREE.KeepStencilOp
+    }));
+    iris.renderOrder = renderBase + 1;
+    group.add(iris);
+
+    var irisLine = new THREE.LineLoop(irisLineGeo, new THREE.LineBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.9,
+      depthWrite: false, depthTest: false,
+      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: stencilRef,
+      stencilZPass: THREE.KeepStencilOp,
+      stencilFail: THREE.KeepStencilOp,
+      stencilZFail: THREE.KeepStencilOp
+    }));
+    irisLine.renderOrder = renderBase + 2;
+    group.add(irisLine);
+
+    var pupil = new THREE.Mesh(pupilGeo, new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 1,
+      side: THREE.DoubleSide, depthWrite: false, depthTest: false,
+      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: stencilRef,
+      stencilZPass: THREE.KeepStencilOp,
+      stencilFail: THREE.KeepStencilOp,
+      stencilZFail: THREE.KeepStencilOp
+    }));
+    pupil.renderOrder = renderBase + 3;
+    group.add(pupil);
+
+    var contour = new THREE.LineSegments(geomSet.contourGeo, new THREE.LineBasicMaterial({
+      vertexColors: true, depthWrite: false, depthTest: false
+    }));
+    contour.renderOrder = renderBase + 4;
+    group.add(contour);
+
+    var crease = new THREE.Mesh(buildCreaseGeom(mirror), creaseMat);
+    crease.position.z = 0.003;
+    crease.renderOrder = renderBase + 5;
+    crease.visible = params.creaseVisible;
+    group.add(crease);
+
+    var lash = new THREE.Mesh(buildUnifiedLashGeom(mirror), lashMat);
+    lash.position.z = 0.004;
+    lash.renderOrder = renderBase + 6;
+    lash.visible = params.lashVisible;
+    group.add(lash);
+
+    var brow = new THREE.Mesh(buildBrowGeom(mirror), browMat);
+    brow.position.z = 0.004;
+    brow.renderOrder = renderBase + 6;
+    brow.visible = params.browVisible;
+    group.add(brow);
+
+    var eye = {
+      group: group, mask: mask, iris: iris, irisLine: irisLine,
+      pupil: pupil, contour: contour,
+      crease: crease, lash: lash, brow: brow,
+      mirror: mirror, isRight: isRight
+    };
+    eyes.push(eye);
+    scene.add(group);
+    return eye;
+  }
+
+  createEye(true,  1, 10);
+  createEye(false, 2, 20);
+
+  // ============================================================
+  // APPLY FUNCTIONS
+  // ============================================================
+  function applyIrisParams() {
+    for (var i = 0; i < eyes.length; i++) {
+      var e = eyes[i];
+      e.iris.scale.set(params.irisW, params.irisH, 1);
+      e.iris.position.set(params.gazeX, params.gazeY, 0);
+      e.irisLine.scale.set(params.irisW, params.irisH, 1);
+      e.irisLine.position.set(params.gazeX, params.gazeY, 0.001);
+      e.pupil.scale.set(params.pupilW, params.pupilH, 1);
+      e.pupil.position.set(params.gazeX, params.gazeY, 0.001);
+    }
+  }
+
+  function applyEyePosition() {
+    var phiRad = params.eyePhi * Math.PI / 180;
+    var h = Math.max(-1, Math.min(1, params.eyeHeight));
+    var thetaRad = Math.acos(h);
+
+    for (var i = 0; i < eyes.length; i++) {
+      var eye = eyes[i];
+      var sign = eye.isRight ? 1 : -1;
+      var phi = phiRad * sign;
+
+      var x = R * Math.sin(thetaRad) * Math.sin(phi);
+      var y = R * Math.cos(thetaRad);
+      var z = R * Math.sin(thetaRad) * Math.cos(phi);
+      eye.group.position.set(x, y, z);
+
+      var normal = new THREE.Vector3(x, y, z).normalize();
+      var refUp = Math.abs(normal.y) > 0.99
+        ? new THREE.Vector3(1, 0, 0)
+        : new THREE.Vector3(0, 1, 0);
+      var right = new THREE.Vector3().crossVectors(refUp, normal).normalize();
+      var up = new THREE.Vector3().crossVectors(normal, right).normalize();
+      var basis = new THREE.Matrix4().makeBasis(right, up, normal);
+      eye.group.quaternion.setFromRotationMatrix(basis);
+    }
+  }
+
+  function applyEyeShape() {
+    for (var i = 0; i < eyes.length; i++) {
+      var eye = eyes[i];
+      var gs = buildEyeGeoms(eye.mirror);
+      eye.mask.geometry.dispose();
+      eye.mask.geometry = gs.geo;
+      eye.contour.geometry.dispose();
+      eye.contour.geometry = gs.contourGeo;
+      eye.crease.geometry.dispose();
+      eye.crease.geometry = buildCreaseGeom(eye.mirror);
+      eye.lash.geometry.dispose();
+      eye.lash.geometry = buildUnifiedLashGeom(eye.mirror);
+    }
+  }
+
+  function applyLashShape() {
+    for (var i = 0; i < eyes.length; i++) {
+      var eye = eyes[i];
+      eye.lash.geometry.dispose();
+      eye.lash.geometry = buildUnifiedLashGeom(eye.mirror);
+      eye.lash.visible = params.lashVisible;
+    }
+  }
+
+  function applyCreaseShape() {
+    for (var i = 0; i < eyes.length; i++) {
+      var eye = eyes[i];
+      eye.crease.geometry.dispose();
+      eye.crease.geometry = buildCreaseGeom(eye.mirror);
+      eye.crease.visible = params.creaseVisible;
+    }
+  }
+
+  function applyBrowShape() {
+    for (var i = 0; i < eyes.length; i++) {
+      var eye = eyes[i];
+      eye.brow.geometry.dispose();
+      eye.brow.geometry = buildBrowGeom(eye.mirror);
+      eye.brow.visible = params.browVisible;
+    }
+  }
+
+  function applyColors() {
+    lashMat.color.set(params.lashColor);
+    creaseMat.color.set(params.creaseColor);
+    browMat.color.set(params.browColor);
+  }
+
+  function applyVisibility() {
+    for (var i = 0; i < eyes.length; i++) {
+      eyes[i].lash.visible = params.lashVisible;
+      eyes[i].crease.visible = params.creaseVisible;
+      eyes[i].brow.visible = params.browVisible;
+    }
+  }
+
+  function applyAll() {
+    applyIrisParams();
+    applyEyePosition();
+    applyEyeShape();
+    applyBrowShape();
+    applyColors();
+    applyVisibility();
+  }
+
+  applyAll();
+
+  // ============================================================
+  // UI: COLLAPSIBLE SECTIONS PERSISTENCE
+  // ============================================================
+  var detailsAll = document.querySelectorAll('details.section');
+  Array.prototype.forEach.call(detailsAll, function(det) {
+    var key = 'eye-section-' + det.dataset.id;
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved === '0') det.open = false;
+      else if (saved === '1') det.open = true;
+    } catch (e) { /* ignore */ }
+    det.addEventListener('toggle', function() {
+      try {
+        localStorage.setItem(key, det.open ? '1' : '0');
+      } catch (e) { /* ignore */ }
+    });
+  });
+
+  // ============================================================
+  // UI: CHECKBOXES
+  // ============================================================
+  document.getElementById('chkEyeContour').addEventListener('change', function(e) {
+    equatorLine.visible = e.target.checked;
+    meridianLine.visible = e.target.checked;
+  });
+  document.getElementById('chkFullSurface').addEventListener('change', function(e) {
+    ribbon.visible = e.target.checked;
+  });
+  document.getElementById('chkLash').addEventListener('change', function(e) {
+    params.lashVisible = e.target.checked;
+    applyVisibility();
+  });
+  document.getElementById('chkCrease').addEventListener('change', function(e) {
+    params.creaseVisible = e.target.checked;
+    applyVisibility();
+  });
+  document.getElementById('chkBrow').addEventListener('change', function(e) {
+    params.browVisible = e.target.checked;
+    applyVisibility();
+  });
+
+  // ============================================================
+  // UI: SLIDERS & COLORS
+  // ============================================================
+  var sliderConfigs = [
+    ['sIrisW',       'vIrisW',       'irisW',             3, '',  applyIrisParams],
+    ['sIrisH',       'vIrisH',       'irisH',             3, '',  applyIrisParams],
+    ['sPupilW',      'vPupilW',      'pupilW',            3, '',  applyIrisParams],
+    ['sPupilH',      'vPupilH',      'pupilH',            3, '',  applyIrisParams],
+    ['sGazeX',       'vGazeX',       'gazeX',             3, '',  applyIrisParams],
+    ['sGazeY',       'vGazeY',       'gazeY',             3, '',  applyIrisParams],
+    ['sEyePhi',      'vEyePhi',      'eyePhi',            1, '°', applyEyePosition],
+    ['sEyeHeight',   'vEyeHeight',   'eyeHeight',         2, '',  applyEyePosition],
+    ['sTopTilt',     'vTopTilt',     'topTilt',           3, '',  applyEyeShape],
+    ['sBottomTilt',  'vBottomTilt',  'bottomTilt',        3, '',  applyEyeShape],
+    ['sCornerSharp', 'vCornerSharp', 'cornerSharpness',   2, '',  applyEyeShape],
+    ['sTopArc',      'vTopArc',      'topArcHeight',      2, '',  applyEyeShape],
+    ['sBotArc',      'vBotArc',      'bottomArcHeight',   2, '',  applyEyeShape],
+    ['sLashThick',   'vLashThick',   'lashThickness',     3, '',  applyLashShape],
+    ['sLashStart',   'vLashStart',   'lashStartThickness',3, '',  applyLashShape],
+    ['sLashPeak',    'vLashPeak',    'lashPeak',          2, '',  applyLashShape],
+    ['sLashWingLen', 'vLashWingLen', 'lashWingLen',       3, '',  applyLashShape],
+    ['sLashWingAng', 'vLashWingAng', 'lashWingAngle',     0, '°', applyLashShape],
+    ['sLowerThick',  'vLowerThick',  'lowerLashThickness',3, '',  applyLashShape],
+    ['sCreaseOff',   'vCreaseOff',   'creaseOffset',      3, '',  applyCreaseShape],
+    ['sCreaseThick', 'vCreaseThick', 'creaseThickness',   3, '',  applyCreaseShape],
+    ['sCreaseLen',   'vCreaseLen',   'creaseLength',      2, '',  applyCreaseShape],
+    ['sBrowY',       'vBrowY',       'browY',             2, '',  applyBrowShape],
+    ['sBrowLen',     'vBrowLen',     'browLength',        2, '',  applyBrowShape],
+    ['sBrowArch',    'vBrowArch',    'browArch',          3, '',  applyBrowShape],
+    ['sBrowTilt',    'vBrowTilt',    'browTilt',          3, '',  applyBrowShape],
+    ['sBrowInThick', 'vBrowInThick', 'browInnerThick',    3, '',  applyBrowShape],
+    ['sBrowOutThick','vBrowOutThick','browOuterThick',    3, '',  applyBrowShape],
+    ['sBrowTailLen', 'vBrowTailLen', 'browTailLen',       3, '',  applyBrowShape],
+    ['sBrowTailAng', 'vBrowTailAng', 'browTailAngle',     0, '°', applyBrowShape]
+  ];
+
+  sliderConfigs.forEach(function(cfg) {
+    var slider = document.getElementById(cfg[0]);
+    var valueEl = document.getElementById(cfg[1]);
+    var key = cfg[2], dec = cfg[3], suffix = cfg[4], applyFn = cfg[5];
+    slider.addEventListener('input', function() {
+      var v = parseFloat(slider.value);
+      params[key] = v;
+      valueEl.textContent = v.toFixed(dec) + suffix;
+      applyFn();
+      if (SHAPE_KEYS[key] && activePreset !== null) {
+        activePreset = null;
+        updatePresetButtons();
+      }
+    });
+    valueEl.textContent = parseFloat(slider.value).toFixed(dec) + suffix;
+  });
+
+  var colorConfigs = [
+    ['cLash',   'lashColor'],
+    ['cCrease', 'creaseColor'],
+    ['cBrow',   'browColor']
+  ];
+  colorConfigs.forEach(function(c) {
+    var el = document.getElementById(c[0]);
+    el.addEventListener('input', function() {
+      params[c[1]] = el.value;
+      applyColors();
+    });
+  });
+
+  // ============================================================
+  // PRESETS UI
+  // ============================================================
+  var btnTareme = document.getElementById('btnTareme');
+  var btnTsurime = document.getElementById('btnTsurime');
+
+  function updatePresetButtons() {
+    btnTareme.classList.toggle('active', activePreset === 'tareme');
+    btnTsurime.classList.toggle('active', activePreset === 'tsurime');
+  }
+
+  function applyPreset(presetObj, name) {
+    Object.assign(params, presetObj);
+    activePreset = name;
+    syncUI();
+    applyAll();
+    updatePresetButtons();
+  }
+
+  btnTareme.addEventListener('click', function() {
+    applyPreset(PRESET_TAREME, 'tareme');
+  });
+
+  btnTsurime.addEventListener('click', function() {
+    applyPreset(PRESET_TSURIME, 'tsurime');
+  });
+
+  // ============================================================
+  // RESET
+  // ============================================================
+  function syncUI() {
+    sliderConfigs.forEach(function(cfg) {
+      var slider = document.getElementById(cfg[0]);
+      var valueEl = document.getElementById(cfg[1]);
+      var v = params[cfg[2]];
+      slider.value = v;
+      valueEl.textContent = v.toFixed(cfg[3]) + cfg[4];
+    });
+    colorConfigs.forEach(function(c) {
+      document.getElementById(c[0]).value = params[c[1]];
+    });
+    document.getElementById('chkLash').checked = params.lashVisible;
+    document.getElementById('chkCrease').checked = params.creaseVisible;
+    document.getElementById('chkBrow').checked = params.browVisible;
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    Object.assign(params, DEFAULT_PARAMS);
+    activePreset = null;
+    syncUI();
+    applyAll();
+    updatePresetButtons();
+  });
+
+  function onResize() {
+    var w = sceneEl.clientWidth, h = sceneEl.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  window.addEventListener('resize', onResize);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+})();
+</script>
 </body>
 </html>
