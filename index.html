@@ -382,7 +382,7 @@
   scene.add(ribbon);
 
   // ============================================================
-  // UNDERLAY (3D on ribbon)
+  // UNDERLAY
   // ============================================================
   var underlayGeo = new THREE.SphereGeometry(
     R * 1.001, 64, 32,
@@ -532,7 +532,7 @@
   bindUnderlaySlider('sUnderlayRot',     'vUnderlayRot',     'rotation', 0, '°');
 
   // ============================================================
-  // SHARED UNIT GEOMETRIES & MATERIALS (non-stencil)
+  // SHARED UNIT GEOMETRIES & MATERIALS
   // ============================================================
   var irisGeo = new THREE.CircleGeometry(1, 48);
   var irisCurve = new THREE.EllipseCurve(0, 0, 1, 1, 0, Math.PI * 2);
@@ -630,13 +630,18 @@
     gazeX: 0, gazeY: 0
   };
 
+  // Updated Sharp preset to match reference:
+  // - straight top line slanted down to inner
+  // - sharp closed inner corner (innerYTop == innerYBot)
+  // - rounded blue outer corner (outerYTop != outerYBot -> smooth bridge)
+  // - deep bottom bowl, high iris
   var PRESET_SHARP = {
-    innerX: 0.55, outerX: 0.62,
-    innerYTop: -0.08, innerYBot: -0.18,
-    outerYTop: 0.28, outerYBot: 0.14,
-    innerSharp: 1.3, outerSharp: 1.6,
-    innerFlick: 0, outerFlick: 0.06, outerFlickAngle: 25,
-    topArc: 0.0, botArc: 0.40,
+    innerX: 0.62, outerX: 0.58,
+    innerYTop: -0.14, innerYBot: -0.14,
+    outerYTop: 0.26, outerYBot: 0.10,
+    innerSharp: 1.4, outerSharp: 1.5,
+    innerFlick: 0, outerFlick: 0.04, outerFlickAngle: 25,
+    topArc: 0.0, botArc: 0.42,
     topEdgeThickness: 0.022,
     colorSplit: 0.20,
     lashWingAngle: 10, lashWingLen: 0.05, lashPeak: 0.80,
@@ -646,7 +651,7 @@
     browTilt: 0.06, browArch: 0.03, browY: 0.50, browLength: 1.25,
     browInnerThick: 0.08, browOuterThick: 0.01, browTailLen: 0, browTailAngle: 25,
     irisW: 0.26, irisH: 0.46, pupilW: 0.075, pupilH: 0.15,
-    gazeX: 0, gazeY: 0.08
+    gazeX: 0, gazeY: 0.05
   };
 
   var SHAPE_KEYS = {
@@ -673,7 +678,7 @@
   var cBlue  = new THREE.Color(0x4a9eff);
 
   // ============================================================
-  // BEZIER MATH + CANONICAL CORNERS / CURVES
+  // BEZIER MATH + CANONICAL CORNERS / CURVES / BRIDGES
   // ============================================================
   function bezierPoint(p0, p1, p2, p3, t) {
     var u = 1 - t;
@@ -685,12 +690,15 @@
     ];
   }
 
+  function norm2(vx, vy) {
+    var l = Math.hypot(vx, vy) || 1;
+    return [vx / l, vy / l];
+  }
+
   function getCanonicalGeometryInfo() {
-    // Inner corner: +X (params.innerX), Outer corner: -X (-params.outerX)
     var A_bot = [ params.innerX, params.innerYBot ];
     var D_bot = [ -params.outerX, params.outerYBot ];
 
-    // Flicks shift top points outward/upward relative to bottom base points
     var outerAng = params.outerFlickAngle * Math.PI / 180;
     var outerFl = params.outerFlick;
     var outerVec = [ -Math.cos(outerAng) * outerFl, Math.sin(outerAng) * outerFl ];
@@ -704,7 +712,7 @@
     var tdx = D_top[0] - A_top[0], tdy = D_top[1] - A_top[1];
     var tlen = Math.hypot(tdx, tdy) || 1;
     var ttx = tdx / tlen, tty = tdy / tlen;
-    var tnx = tty, tny = -ttx; // outward normal (up)
+    var tnx = tty, tny = -ttx;
 
     var iS = Math.max(0.3, params.innerSharp);
     var oS = Math.max(0.3, params.outerSharp);
@@ -722,7 +730,7 @@
     var bdx = A_bot[0] - D_bot[0], bdy = A_bot[1] - D_bot[1];
     var blen = Math.hypot(bdx, bdy) || 1;
     var btx = bdx / blen, bty = bdy / blen;
-    var bnx = bty, bny = -btx; // outward normal (down)
+    var bnx = bty, bny = -btx;
 
     var cpB1 = [
       D_bot[0] + btx * (blen * 0.35 / oS) + bnx * (params.botArc * oS),
@@ -733,10 +741,29 @@
       A_bot[1] - bty * (blen * 0.35 / iS) + bny * (params.botArc * iS)
     ];
 
+    // Smooth G1 corner bridges:
+    // Outer bridge D_top -> D_bot
+    var uTopD = norm2(D_top[0] - cpT2[0], D_top[1] - cpT2[1]);
+    var uBotD = norm2(cpB1[0] - D_bot[0], cpB1[1] - D_bot[1]);
+    var distOuter = Math.hypot(D_bot[0] - D_top[0], D_bot[1] - D_top[1]);
+    var Lout = distOuter * 0.45;
+    var cOuter1 = [ D_top[0] + uTopD[0] * Lout, D_top[1] + uTopD[1] * Lout ];
+    var cOuter2 = [ D_bot[0] - uBotD[0] * Lout, D_bot[1] - uBotD[1] * Lout ];
+
+    // Inner bridge A_bot -> A_top
+    var uBotA = norm2(A_bot[0] - cpB2[0], A_bot[1] - cpB2[1]);
+    var uTopA = norm2(cpT1[0] - A_top[0], cpT1[1] - A_top[1]);
+    var distInner = Math.hypot(A_top[0] - A_bot[0], A_top[1] - A_bot[1]);
+    var Lin = distInner * 0.45;
+    var cInner1 = [ A_bot[0] + uBotA[0] * Lin, A_bot[1] + uBotA[1] * Lin ];
+    var cInner2 = [ A_top[0] - uTopA[0] * Lin, A_top[1] - uTopA[1] * Lin ];
+
     return {
       A_top: A_top, A_bot: A_bot,
       D_top: D_top, D_bot: D_bot,
-      cpT1: cpT1, cpT2: cpT2, cpB1: cpB1, cpB2: cpB2
+      cpT1: cpT1, cpT2: cpT2, cpB1: cpB1, cpB2: cpB2,
+      cOuter1: cOuter1, cOuter2: cOuter2, distOuter: distOuter,
+      cInner1: cInner1, cInner2: cInner2, distInner: distInner
     };
   }
 
@@ -800,10 +827,11 @@
   }
 
   // ============================================================
-  // UNIFIED LASH POLYGON
+  // UNIFIED LASH POLYGON (follows outer bridge smoothly)
   // ============================================================
   function buildUnifiedLashPoly() {
     var N = 32;
+    var info = getCanonicalGeometryInfo();
     var topCurve = getCanonicalTopCurve();
     var botCurve = getCanonicalBottomCurve();
 
@@ -847,6 +875,15 @@
       var f = lidFrame(t, botCurve);
       botInner.push([f.x, f.y]);
     }
+    // Follow outer bridge from D_bot -> D_top so lash doesn't cut straight across
+    if (info.distOuter > 0.0005) {
+      var NB2 = 16;
+      for (var i = 1; i <= NB2; i++) {
+        var tt = 1 - i / NB2;
+        var p = bezierPoint(info.D_top, info.cOuter1, info.cOuter2, info.D_bot, tt);
+        botInner.push([p[0], p[1]]);
+      }
+    }
 
     var topInner = [];
     for (var i = 0; i <= N; i++) {
@@ -855,7 +892,6 @@
       topInner.push([f.x, f.y]);
     }
 
-    var info = getCanonicalGeometryInfo();
     var wingAng = params.lashWingAngle * Math.PI / 180;
     var wingLen = params.lashWingLen;
     var hasWing = wingLen > 0.001;
@@ -997,13 +1033,13 @@
   }
 
   // ============================================================
-  // EYE CONTOUR + STENCIL MASK + THICK TOP EDGE
+  // EYE CONTOUR + STENCIL MASK + THICK TOP EDGE + SMOOTH BRIDGES
   // ============================================================
   function buildEyeGeoms(mirror) {
     var sign = mirror ? -1 : 1;
     var info = getCanonicalGeometryInfo();
 
-    // Stencil mask Shape: A_top -> D_top -> D_bot -> A_bot
+    // Stencil mask Shape with smooth corner bridges
     var shape = new THREE.Shape();
     shape.moveTo(sign * info.A_top[0], info.A_top[1]);
     shape.bezierCurveTo(
@@ -1011,15 +1047,29 @@
       sign * info.cpT2[0], info.cpT2[1],
       sign * info.D_top[0], info.D_top[1]
     );
-    // Always connect D_top -> D_bot (closes outer corner opening)
-    shape.lineTo(sign * info.D_bot[0], info.D_bot[1]);
+    if (info.distOuter > 0.0005) {
+      shape.bezierCurveTo(
+        sign * info.cOuter1[0], info.cOuter1[1],
+        sign * info.cOuter2[0], info.cOuter2[1],
+        sign * info.D_bot[0], info.D_bot[1]
+      );
+    } else {
+      shape.lineTo(sign * info.D_bot[0], info.D_bot[1]);
+    }
     shape.bezierCurveTo(
       sign * info.cpB1[0], info.cpB1[1],
       sign * info.cpB2[0], info.cpB2[1],
       sign * info.A_bot[0], info.A_bot[1]
     );
-    // Always connect A_bot -> A_top (closes inner corner opening)
-    shape.lineTo(sign * info.A_top[0], info.A_top[1]);
+    if (info.distInner > 0.0005) {
+      shape.bezierCurveTo(
+        sign * info.cInner1[0], info.cInner1[1],
+        sign * info.cInner2[0], info.cInner2[1],
+        sign * info.A_top[0], info.A_top[1]
+      );
+    } else {
+      shape.lineTo(sign * info.A_top[0], info.A_top[1]);
+    }
     shape.closePath();
     var geo = new THREE.ShapeGeometry(shape, 48);
 
@@ -1055,20 +1105,27 @@
       pushSeg(botSamples[i], botSamples[i + 1], color);
     }
 
-    // Side segments (outer D_top-D_bot and inner A_bot-A_top) if nonzero
-    if (Math.hypot(info.D_top[0] - info.D_bot[0], info.D_top[1] - info.D_bot[1]) > 0.0002) {
-      pushSeg(
-        new THREE.Vector2(info.D_top[0], info.D_top[1]),
-        new THREE.Vector2(info.D_bot[0], info.D_bot[1]),
-        cSide
-      );
+    // Smooth bridges (sampled cubic beziers) instead of straight sticks
+    var NB = 24;
+    if (info.distOuter > 0.0005) {
+      var prev = new THREE.Vector2(info.D_top[0], info.D_top[1]);
+      for (var i = 1; i <= NB; i++) {
+        var t = i / NB;
+        var p = bezierPoint(info.D_top, info.cOuter1, info.cOuter2, info.D_bot, t);
+        var curr = new THREE.Vector2(p[0], p[1]);
+        pushSeg(prev, curr, cSide);
+        prev = curr;
+      }
     }
-    if (Math.hypot(info.A_top[0] - info.A_bot[0], info.A_top[1] - info.A_bot[1]) > 0.0002) {
-      pushSeg(
-        new THREE.Vector2(info.A_bot[0], info.A_bot[1]),
-        new THREE.Vector2(info.A_top[0], info.A_top[1]),
-        cSide
-      );
+    if (info.distInner > 0.0005) {
+      var prev = new THREE.Vector2(info.A_bot[0], info.A_bot[1]);
+      for (var i = 1; i <= NB; i++) {
+        var t = i / NB;
+        var p = bezierPoint(info.A_bot, info.cInner1, info.cInner2, info.A_top, t);
+        var curr = new THREE.Vector2(p[0], p[1]);
+        pushSeg(prev, curr, cSide);
+        prev = curr;
+      }
     }
 
     var contourGeo = new THREE.BufferGeometry();
@@ -1162,14 +1219,14 @@
     var contour = new THREE.LineSegments(geomSet.contourGeo, new THREE.LineBasicMaterial({
       vertexColors: true, depthWrite: false, depthTest: false
     }));
-    contour.renderOrder = renderBase + 4;
+    contour.renderOrder = renderBase + 7; // above lashes
     group.add(contour);
 
     var topEdge = null;
     if (geomSet.topEdgeGeo) {
       topEdge = new THREE.Mesh(geomSet.topEdgeGeo, topEdgeMat);
       topEdge.position.z = 0.0025;
-      topEdge.renderOrder = renderBase + 4;
+      topEdge.renderOrder = renderBase + 7;
       group.add(topEdge);
     }
 
@@ -1209,14 +1266,22 @@
   // APPLY FUNCTIONS
   // ============================================================
   function applyIrisParams() {
+    // Contour center (canonical)
+    var cx = (params.innerX - params.outerX) / 2;
+    var cy = (params.innerYTop + params.innerYBot + params.outerYTop + params.outerYBot) / 4;
+
     for (var i = 0; i < eyes.length; i++) {
       var e = eyes[i];
+      var s = e.mirror ? -1 : 1;
+      var ix = s * cx + params.gazeX;
+      var iy = cy + params.gazeY;
+
       e.iris.scale.set(params.irisW, params.irisH, 1);
-      e.iris.position.set(params.gazeX, params.gazeY, 0);
+      e.iris.position.set(ix, iy, 0);
       e.irisLine.scale.set(params.irisW, params.irisH, 1);
-      e.irisLine.position.set(params.gazeX, params.gazeY, 0.001);
+      e.irisLine.position.set(ix, iy, 0.001);
       e.pupil.scale.set(params.pupilW, params.pupilH, 1);
-      e.pupil.position.set(params.gazeX, params.gazeY, 0.001);
+      e.pupil.position.set(ix, iy, 0.001);
     }
   }
 
@@ -1245,7 +1310,6 @@
       var basis = new THREE.Matrix4().makeBasis(right, up, normal);
       var qBasis = new THREE.Quaternion().setFromRotationMatrix(basis);
 
-      // Local roll around Z (normal). Mirror sign so both eyes roll in same visual direction
       var rollAxis = new THREE.Vector3(0, 0, 1);
       var qRoll = new THREE.Quaternion().setFromAxisAngle(rollAxis, rollRad * sign);
       qBasis.multiply(qRoll);
@@ -1271,7 +1335,7 @@
       if (gs.topEdgeGeo) {
         eye.topEdge = new THREE.Mesh(gs.topEdgeGeo, topEdgeMat);
         eye.topEdge.position.z = 0.0025;
-        eye.topEdge.renderOrder = (eye.isRight ? 10 : 20) + 4;
+        eye.topEdge.renderOrder = (eye.isRight ? 10 : 20) + 7;
         eye.group.add(eye.topEdge);
       }
 
@@ -1280,6 +1344,8 @@
       eye.lash.geometry.dispose();
       eye.lash.geometry = buildUnifiedLashGeom(eye.mirror);
     }
+    // Recenter iris when contour center changes
+    applyIrisParams();
   }
 
   function applyLashShape() {
@@ -1337,7 +1403,7 @@
   }
 
   // ============================================================
-  // PERSISTENCE (V4)
+  // PERSISTENCE (keep V4 to preserve user sliders)
   // ============================================================
   var STORAGE_KEY = 'animeEyeSettingsV4';
 
