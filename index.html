@@ -88,6 +88,11 @@
     border: 1px solid rgba(255,255,255,0.15); border-radius: 4px;
     padding: 4px 6px; font-size: 13px; cursor: pointer;
   }
+  .slider-row input[type=text] {
+    flex: 1; min-width: 0; background: #181818; color: #e0e0e0;
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 4px;
+    padding: 6px 8px; font-size: 13px;
+  }
   .slider-row .val {
     flex: 0 0 50px; text-align: right; color: #888888; font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -161,6 +166,33 @@
     <label><input type="checkbox" id="chkFullSurface" checked> Вся поверхность</label>
   </div>
 
+  <details class="section" data-id="presets">
+    <summary>Пользовательские пресеты</summary>
+    <div class="section-body">
+      <div class="slider-row">
+        <label>Название</label>
+        <input type="text" id="presetName" placeholder="Мой пресет">
+      </div>
+      <div class="reset-row" style="margin-top:10px;">
+        <button class="preset-btn" id="btnPresetSaveNew">Сохранить</button>
+        <button class="preset-btn" id="btnPresetUpdate">Обновить выбранный</button>
+        <button class="preset-btn" id="btnPresetDelete">Удалить</button>
+      </div>
+      <div class="sliders" style="margin-top:10px;">
+        <div class="slider-row">
+          <label>Список пресетов</label>
+          <select id="presetList"><option value="">— Выберите —</option></select>
+        </div>
+      </div>
+      <div class="reset-row" style="margin-top:10px;">
+        <button class="preset-btn" id="btnPresetExport">Экспорт JSON</button>
+        <button class="preset-btn" id="btnPresetImport">Импорт JSON</button>
+        <input type="file" id="presetImportFile" accept=".json,application/json" style="display:none;">
+      </div>
+      <div class="underlay-info" id="presetStatus"></div>
+    </div>
+  </details>
+
   <details class="section" data-id="underlay" open>
     <summary>Подложка</summary>
     <div class="section-body">
@@ -194,8 +226,10 @@
       <div class="sliders">
         <div class="slider-row"><label>Ширина радужки</label><input type="range" id="sIrisW" min="0.15" max="0.45" step="0.005" value="0.25"><span class="val" id="vIrisW">0.250</span></div>
         <div class="slider-row"><label>Высота радужки</label><input type="range" id="sIrisH" min="0.20" max="0.55" step="0.005" value="0.375"><span class="val" id="vIrisH">0.375</span></div>
-        <div class="slider-row"><label>Ширина зрачка</label><input type="range" id="sPupilW" min="0.03" max="0.20" step="0.005" value="0.0875"><span class="val" id="vPupilW">0.088</span></div>
-        <div class="slider-row"><label>Высота зрачка</label><input type="range" id="sPupilH" min="0.05" max="0.30" step="0.005" value="0.13125"><span class="val" id="vPupilH">0.131</span></div>
+        <div class="slider-row"><label>Ширина зрачка</label><input type="range" id="sPupilW" min="0.02" max="0.45" step="0.002" value="0.0875"><span class="val" id="vPupilW">0.088</span></div>
+        <div class="slider-row"><label>Высота зрачка</label><input type="range" id="sPupilH" min="0.01" max="0.35" step="0.002" value="0.13125"><span class="val" id="vPupilH">0.131</span></div>
+        <div class="slider-row"><label>Форма зрачка (эксп.)</label><input type="range" id="sPupilExp" min="0.6" max="6" step="0.1" value="2"><span class="val" id="vPupilExp">2.0</span></div>
+        <div class="reset-row" style="margin-top:6px;"><button class="preset-btn" id="btnGoatPupil">Козий зрачок</button></div>
         <div class="slider-row"><label>Цвет радужки</label><input type="color" id="cIris" value="#1a2a6c"></div>
       </div>
     </div>
@@ -218,6 +252,17 @@
         <div class="slider-row"><label>Межглазное расстояние</label><input type="range" id="sEyePhi" min="3" max="25" step="0.5" value="12"><span class="val" id="vEyePhi">12.0°</span></div>
         <div class="slider-row"><label>Высота глаз</label><input type="range" id="sEyeHeight" min="-0.5" max="0.5" step="0.02" value="0"><span class="val" id="vEyeHeight">0.00</span></div>
         <div class="slider-row"><label>Поворот глаза, °</label><input type="range" id="sEyeRoll" min="-45" max="45" step="1" value="0"><span class="val" id="vEyeRoll">0°</span></div>
+      </div>
+    </div>
+  </details>
+
+  <details class="section" data-id="close">
+    <summary>Закрытие глаз</summary>
+    <div class="section-body">
+      <label class="section-check"><input type="checkbox" id="chkCloseLink" checked> Связать (симметрично)</label>
+      <div class="sliders">
+        <div class="slider-row"><label>Закрытие левого</label><input type="range" id="sEyeCloseL" min="0" max="1" step="0.01" value="0"><span class="val" id="vEyeCloseL">0.00</span></div>
+        <div class="slider-row"><label>Закрытие правого</label><input type="range" id="sEyeCloseR" min="0" max="1" step="0.01" value="0"><span class="val" id="vEyeCloseR">0.00</span></div>
       </div>
     </div>
   </details>
@@ -309,6 +354,33 @@
         <div class="slider-row"><label>Угол хвостика, °</label><input type="range" id="sBrowTailAng" min="-30" max="60" step="1" value="25"><span class="val" id="vBrowTailAng">25°</span></div>
         <div class="slider-row"><label>Цвет брови</label><input type="color" id="cBrow" value="#ffffff"></div>
       </div>
+
+      <div class="sub-title">Надрез на брови</div>
+      <div class="sliders">
+        <div class="slider-row"><label>Ширина надреза</label><input type="range" id="sBrowNotchW" min="0" max="0.2" step="0.005" value="0"><span class="val" id="vBrowNotchW">0.000</span></div>
+        <div class="slider-row"><label>Позиция надреза</label><input type="range" id="sBrowNotchPos" min="0.1" max="0.9" step="0.01" value="0.55"><span class="val" id="vBrowNotchPos">0.55</span></div>
+        <div class="slider-row"><label>Наклон надреза</label><input type="range" id="sBrowNotchSkew" min="-1" max="1" step="0.05" value="0.6"><span class="val" id="vBrowNotchSkew">0.60</span></div>
+      </div>
+
+      <label class="section-check" style="margin-top:12px;"><input type="checkbox" id="chkBrowAsym"> Асимметрия бровей (правая независимо)</label>
+      <div id="browRightBlock" style="display:none;">
+        <div class="sub-title">Правая бровь</div>
+        <div class="reset-row" style="margin-bottom:8px;"><button class="preset-btn" id="btnBrowCopyFromLeft">Скопировать с левой</button></div>
+        <div class="sliders">
+          <div class="slider-row"><label>Высота брови</label><input type="range" id="sBrowRY" min="0.35" max="0.90" step="0.01" value="0.54"><span class="val" id="vBrowRY">0.54</span></div>
+          <div class="slider-row"><label>Длина (к виску)</label><input type="range" id="sBrowRLen" min="0.3" max="2.5" step="0.02" value="1.25"><span class="val" id="vBrowRLen">1.25</span></div>
+          <div class="slider-row"><label>Дуга брови</label><input type="range" id="sBrowRArch" min="0" max="0.20" step="0.005" value="0.07"><span class="val" id="vBrowRArch">0.070</span></div>
+          <div class="slider-row"><label>Наклон брови</label><input type="range" id="sBrowRTilt" min="-0.15" max="0.15" step="0.005" value="0"><span class="val" id="vBrowRTilt">0.000</span></div>
+          <div class="slider-row"><label>Толщина у носа</label><input type="range" id="sBrowRInThick" min="0.005" max="0.25" step="0.002" value="0.10"><span class="val" id="vBrowRInThick">0.100</span></div>
+          <div class="slider-row"><label>Толщина у виска</label><input type="range" id="sBrowROutThick" min="0" max="0.15" step="0.001" value="0.01"><span class="val" id="vBrowROutThick">0.010</span></div>
+          <div class="slider-row"><label>Длина хвостика</label><input type="range" id="sBrowRTailLen" min="0" max="0.4" step="0.005" value="0"><span class="val" id="vBrowRTailLen">0.000</span></div>
+          <div class="slider-row"><label>Угол хвостика, °</label><input type="range" id="sBrowRTailAng" min="-30" max="60" step="1" value="25"><span class="val" id="vBrowRTailAng">25°</span></div>
+          <div class="slider-row"><label>Ширина надреза</label><input type="range" id="sBrowRNotchW" min="0" max="0.2" step="0.005" value="0"><span class="val" id="vBrowRNotchW">0.000</span></div>
+          <div class="slider-row"><label>Позиция надреза</label><input type="range" id="sBrowRNotchPos" min="0.1" max="0.9" step="0.01" value="0.55"><span class="val" id="vBrowRNotchPos">0.55</span></div>
+          <div class="slider-row"><label>Наклон надреза</label><input type="range" id="sBrowRNotchSkew" min="-1" max="1" step="0.05" value="0.6"><span class="val" id="vBrowRNotchSkew">0.60</span></div>
+          <div class="slider-row"><label>Цвет брови</label><input type="color" id="cBrowR" value="#ffffff"></div>
+        </div>
+      </div>
     </div>
   </details>
 </div>
@@ -367,7 +439,7 @@
   scene.add(meridianLine);
 
   // ============================================================
-  // RIBBON
+  // RIBBON & UNDERLAY
   // ============================================================
   var ribbonGeo = new THREE.SphereGeometry(
     R * 1.002, 64, 32,
@@ -381,9 +453,6 @@
   ribbon.renderOrder = 2;
   scene.add(ribbon);
 
-  // ============================================================
-  // UNDERLAY
-  // ============================================================
   var underlayGeo = new THREE.SphereGeometry(
     R * 1.001, 64, 32,
     3 * Math.PI / 8, Math.PI / 4,
@@ -539,7 +608,6 @@
   var irisLineGeo = new THREE.BufferGeometry().setFromPoints(
     irisCurve.getPoints(64).map(function(p) { return new THREE.Vector3(p.x, p.y, 0); })
   );
-  var pupilGeo = new THREE.CircleGeometry(1, 32);
 
   var lashMat = new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 1,
@@ -549,24 +617,31 @@
     color: 0xffffff, transparent: true, opacity: 1,
     side: THREE.DoubleSide, depthWrite: false, depthTest: false
   });
-  var browMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff, transparent: true, opacity: 1,
-    side: THREE.DoubleSide, depthWrite: false, depthTest: false
-  });
   var topEdgeMat = new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 1,
     side: THREE.DoubleSide, depthWrite: false, depthTest: false
   });
 
   // ============================================================
-  // PARAMS
+  // PARAMS & PRESETS DEFAULTS
   // ============================================================
+  var BASE_BROW_DEFAULTS = {
+    browY: 0.54, browLength: 1.25,
+    browArch: 0.07, browTilt: 0,
+    browInnerThick: 0.10, browOuterThick: 0.01,
+    browTailLen: 0, browTailAngle: 25,
+    browNotchPos: 0.55, browNotchW: 0, browNotchSkew: 0.6,
+    browColor: '#ffffff'
+  };
+
   var DEFAULT_PARAMS = {
     irisW: 0.25, irisH: 0.375,
     pupilW: 0.0875, pupilH: 0.13125,
+    pupilExp: 2.0,
     irisColor: '#1a2a6c',
     gazeX: 0, gazeY: 0,
     eyePhi: 12, eyeHeight: 0, eyeRoll: 0,
+    eyeCloseL: 0, eyeCloseR: 0, closeLinked: true,
     innerX: 0.50, outerX: 0.50,
     innerYTop: 0, innerYBot: 0,
     outerYTop: 0, outerYBot: 0,
@@ -585,17 +660,53 @@
     creaseVisible: true, creaseOffset: 0.085, creaseThickness: 0.02,
     creaseLength: 0.5, creaseColor: '#ffffff',
     browVisible: true,
-    browY: 0.54, browLength: 1.25,
-    browArch: 0.07, browTilt: 0,
-    browInnerThick: 0.10, browOuterThick: 0.01,
-    browTailLen: 0, browTailAngle: 25,
-    browColor: '#ffffff'
+    browAsymEnabled: false,
+    browR: Object.assign({}, BASE_BROW_DEFAULTS),
+    // main (left) brow fields:
+    browY: BASE_BROW_DEFAULTS.browY,
+    browLength: BASE_BROW_DEFAULTS.browLength,
+    browArch: BASE_BROW_DEFAULTS.browArch,
+    browTilt: BASE_BROW_DEFAULTS.browTilt,
+    browInnerThick: BASE_BROW_DEFAULTS.browInnerThick,
+    browOuterThick: BASE_BROW_DEFAULTS.browOuterThick,
+    browTailLen: BASE_BROW_DEFAULTS.browTailLen,
+    browTailAngle: BASE_BROW_DEFAULTS.browTailAngle,
+    browNotchPos: BASE_BROW_DEFAULTS.browNotchPos,
+    browNotchW: BASE_BROW_DEFAULTS.browNotchW,
+    browNotchSkew: BASE_BROW_DEFAULTS.browNotchSkew,
+    browColor: BASE_BROW_DEFAULTS.browColor
   };
-  var params = Object.assign({}, DEFAULT_PARAMS);
 
-  // ============================================================
-  // PRESETS
-  // ============================================================
+  function cloneParams(src) {
+    var copy = {};
+    for (var k in src) {
+      if (!src.hasOwnProperty(k)) continue;
+      if (k === 'browR' && src.browR) {
+        copy.browR = Object.assign({}, src.browR);
+      } else {
+        copy[k] = src[k];
+      }
+    }
+    return copy;
+  }
+
+  function makeParamsFrom(saved) {
+    var base = cloneParams(DEFAULT_PARAMS);
+    if (!saved) return base;
+    for (var k in saved) {
+      if (!saved.hasOwnProperty(k)) continue;
+      if (k === 'browR' && saved.browR) {
+        base.browR = Object.assign({}, base.browR, saved.browR);
+      } else if (k !== 'browR') {
+        base[k] = saved[k];
+      }
+    }
+    return base;
+  }
+
+  var params = cloneParams(DEFAULT_PARAMS);
+
+  // Built-in presets
   var PRESET_TAREME = {
     innerX: 0.48, outerX: 0.48,
     innerYTop: 0.08, innerYBot: 0.02,
@@ -609,8 +720,12 @@
     creaseOffset: 0.100, creaseLength: 0.45, creaseThickness: 0.020,
     browTilt: -0.06, browArch: 0.10, browY: 0.56, browLength: 1.20,
     browInnerThick: 0.10, browOuterThick: 0.01, browTailLen: 0, browTailAngle: 25,
+    browNotchW: 0,
     irisW: 0.27, irisH: 0.42, pupilW: 0.09, pupilH: 0.14,
-    gazeX: 0, gazeY: -0.02
+    pupilExp: 2.0,
+    gazeX: 0, gazeY: -0.02,
+    eyeCloseL: 0, eyeCloseR: 0,
+    browAsymEnabled: false
   };
 
   var PRESET_TSURIME = {
@@ -626,15 +741,14 @@
     creaseOffset: 0.060, creaseLength: 0.55, creaseThickness: 0.020,
     browTilt: 0.08, browArch: 0.04, browY: 0.50, browLength: 1.30,
     browInnerThick: 0.12, browOuterThick: 0.02, browTailLen: 0.15, browTailAngle: 30,
+    browNotchW: 0,
     irisW: 0.23, irisH: 0.34, pupilW: 0.08, pupilH: 0.12,
-    gazeX: 0, gazeY: 0
+    pupilExp: 2.0,
+    gazeX: 0, gazeY: 0,
+    eyeCloseL: 0, eyeCloseR: 0,
+    browAsymEnabled: false
   };
 
-  // Updated Sharp preset to match reference:
-  // - straight top line slanted down to inner
-  // - sharp closed inner corner (innerYTop == innerYBot)
-  // - rounded blue outer corner (outerYTop != outerYBot -> smooth bridge)
-  // - deep bottom bowl, high iris
   var PRESET_SHARP = {
     innerX: 0.62, outerX: 0.58,
     innerYTop: -0.14, innerYBot: -0.14,
@@ -650,8 +764,12 @@
     creaseOffset: 0.09, creaseLength: 0.35, creaseThickness: 0.014,
     browTilt: 0.06, browArch: 0.03, browY: 0.50, browLength: 1.25,
     browInnerThick: 0.08, browOuterThick: 0.01, browTailLen: 0, browTailAngle: 25,
+    browNotchW: 0,
     irisW: 0.26, irisH: 0.46, pupilW: 0.075, pupilH: 0.15,
-    gazeX: 0, gazeY: 0.05
+    pupilExp: 2.0,
+    gazeX: 0, gazeY: 0.05,
+    eyeCloseL: 0, eyeCloseR: 0,
+    browAsymEnabled: false
   };
 
   var SHAPE_KEYS = {
@@ -666,9 +784,11 @@
     creaseOffset: true, creaseThickness: true, creaseLength: true,
     browY: true, browLength: true, browArch: true, browTilt: true,
     browInnerThick: true, browOuterThick: true, browTailLen: true, browTailAngle: true,
-    irisW: true, irisH: true, pupilW: true, pupilH: true,
+    browNotchPos: true, browNotchW: true, browNotchSkew: true,
+    irisW: true, irisH: true, pupilW: true, pupilH: true, pupilExp: true,
     gazeX: true, gazeY: true,
-    eyeRoll: true
+    eyeRoll: true,
+    eyeCloseL: true, eyeCloseR: true
   };
 
   var activePreset = null;
@@ -678,7 +798,66 @@
   var cBlue  = new THREE.Color(0x4a9eff);
 
   // ============================================================
-  // BEZIER MATH + CANONICAL CORNERS / CURVES / BRIDGES
+  // PUPIL GEOMETRY (superellipse for goat pupils)
+  // ============================================================
+  function buildPupilGeo(exp) {
+    exp = Math.max(0.5, Math.min(8, exp || 2));
+    var N = 64;
+    var shape = new THREE.Shape();
+    var e = 2 / exp;
+    for (var i = 0; i <= N; i++) {
+      var t = (i / N) * Math.PI * 2;
+      var c = Math.cos(t), s = Math.sin(t);
+      var x = (c >= 0 ? 1 : -1) * Math.pow(Math.abs(c), e);
+      var y = (s >= 0 ? 1 : -1) * Math.pow(Math.abs(s), e);
+      if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    return new THREE.ShapeGeometry(shape, 1);
+  }
+
+  var pupilGeo = buildPupilGeo(params.pupilExp);
+
+  // ============================================================
+  // PER-EYE EFFECTIVE PARAMS (close + brow asym)
+  // ============================================================
+  function getEyeParams(mirror) {
+    var p = Object.assign({}, params);
+    // Close: mirror=true is right eye
+    var c = mirror ? params.eyeCloseR : params.eyeCloseL;
+    c = Math.max(0, Math.min(1, c || 0));
+    if (c > 0) {
+      p.innerYTop = p.innerYTop + (p.innerYBot - p.innerYTop) * c;
+      p.outerYTop = p.outerYTop + (p.outerYBot - p.outerYTop) * c;
+      // At c=1 top curve must coincide with bottom curve => topArc = -botArc
+      p.topArc = p.topArc + ((-p.botArc) - p.topArc) * c;
+      p.innerFlick = p.innerFlick * (1 - c);
+      p.outerFlick = p.outerFlick * (1 - c);
+      p.creaseThickness = p.creaseThickness * (1 - c);
+      p.lowerLashThickness = p.lowerLashThickness * (1 - c);
+      p.lashWingLen = p.lashWingLen * (1 - c * 0.7);
+    }
+    // Right brow asymmetric override
+    if (mirror && params.browAsymEnabled && params.browR) {
+      var br = params.browR;
+      p.browY = br.browY;
+      p.browLength = br.browLength;
+      p.browArch = br.browArch;
+      p.browTilt = br.browTilt;
+      p.browInnerThick = br.browInnerThick;
+      p.browOuterThick = br.browOuterThick;
+      p.browTailLen = br.browTailLen;
+      p.browTailAngle = br.browTailAngle;
+      p.browNotchPos = br.browNotchPos;
+      p.browNotchW = br.browNotchW;
+      p.browNotchSkew = br.browNotchSkew;
+      p.browColor = br.browColor;
+    }
+    return p;
+  }
+
+  // ============================================================
+  // BEZIER MATH + CANONICAL GEOMETRY INFO
   // ============================================================
   function bezierPoint(p0, p1, p2, p3, t) {
     var u = 1 - t;
@@ -695,54 +874,51 @@
     return [vx / l, vy / l];
   }
 
-  function getCanonicalGeometryInfo() {
-    var A_bot = [ params.innerX, params.innerYBot ];
-    var D_bot = [ -params.outerX, params.outerYBot ];
+  function getCanonicalGeometryInfo(p) {
+    var A_bot = [ p.innerX, p.innerYBot ];
+    var D_bot = [ -p.outerX, p.outerYBot ];
 
-    var outerAng = params.outerFlickAngle * Math.PI / 180;
-    var outerFl = params.outerFlick;
+    var outerAng = p.outerFlickAngle * Math.PI / 180;
+    var outerFl = p.outerFlick;
     var outerVec = [ -Math.cos(outerAng) * outerFl, Math.sin(outerAng) * outerFl ];
-    var D_top = [ D_bot[0] + outerVec[0], params.outerYTop + outerVec[1] ];
+    var D_top = [ D_bot[0] + outerVec[0], p.outerYTop + outerVec[1] ];
 
-    var innerFl = params.innerFlick;
+    var innerFl = p.innerFlick;
     var innerVec = [ Math.cos(15 * Math.PI / 180) * innerFl, -Math.sin(15 * Math.PI / 180) * innerFl ];
-    var A_top = [ A_bot[0] + innerVec[0], params.innerYTop + innerVec[1] ];
+    var A_top = [ A_bot[0] + innerVec[0], p.innerYTop + innerVec[1] ];
 
-    // Top bezier: A_top -> D_top
     var tdx = D_top[0] - A_top[0], tdy = D_top[1] - A_top[1];
     var tlen = Math.hypot(tdx, tdy) || 1;
     var ttx = tdx / tlen, tty = tdy / tlen;
     var tnx = tty, tny = -ttx;
 
-    var iS = Math.max(0.3, params.innerSharp);
-    var oS = Math.max(0.3, params.outerSharp);
+    var iS = Math.max(0.3, p.innerSharp);
+    var oS = Math.max(0.3, p.outerSharp);
 
     var cpT1 = [
-      A_top[0] + ttx * (tlen * 0.35 / iS) + tnx * (params.topArc * iS),
-      A_top[1] + tty * (tlen * 0.35 / iS) + tny * (params.topArc * iS)
+      A_top[0] + ttx * (tlen * 0.35 / iS) + tnx * (p.topArc * iS),
+      A_top[1] + tty * (tlen * 0.35 / iS) + tny * (p.topArc * iS)
     ];
     var cpT2 = [
-      D_top[0] - ttx * (tlen * 0.35 / oS) + tnx * (params.topArc * oS),
-      D_top[1] - tty * (tlen * 0.35 / oS) + tny * (params.topArc * oS)
+      D_top[0] - ttx * (tlen * 0.35 / oS) + tnx * (p.topArc * oS),
+      D_top[1] - tty * (tlen * 0.35 / oS) + tny * (p.topArc * oS)
     ];
 
-    // Bottom bezier: D_bot -> A_bot
     var bdx = A_bot[0] - D_bot[0], bdy = A_bot[1] - D_bot[1];
     var blen = Math.hypot(bdx, bdy) || 1;
     var btx = bdx / blen, bty = bdy / blen;
     var bnx = bty, bny = -btx;
 
     var cpB1 = [
-      D_bot[0] + btx * (blen * 0.35 / oS) + bnx * (params.botArc * oS),
-      D_bot[1] + bty * (blen * 0.35 / oS) + bny * (params.botArc * oS)
+      D_bot[0] + btx * (blen * 0.35 / oS) + bnx * (p.botArc * oS),
+      D_bot[1] + bty * (blen * 0.35 / oS) + bny * (p.botArc * oS)
     ];
     var cpB2 = [
-      A_bot[0] - btx * (blen * 0.35 / iS) + bnx * (params.botArc * iS),
-      A_bot[1] - bty * (blen * 0.35 / iS) + bny * (params.botArc * iS)
+      A_bot[0] - btx * (blen * 0.35 / iS) + bnx * (p.botArc * iS),
+      A_bot[1] - bty * (blen * 0.35 / iS) + bny * (p.botArc * iS)
     ];
 
-    // Smooth G1 corner bridges:
-    // Outer bridge D_top -> D_bot
+    // Smooth bridges between top and bottom corner points
     var uTopD = norm2(D_top[0] - cpT2[0], D_top[1] - cpT2[1]);
     var uBotD = norm2(cpB1[0] - D_bot[0], cpB1[1] - D_bot[1]);
     var distOuter = Math.hypot(D_bot[0] - D_top[0], D_bot[1] - D_top[1]);
@@ -750,7 +926,6 @@
     var cOuter1 = [ D_top[0] + uTopD[0] * Lout, D_top[1] + uTopD[1] * Lout ];
     var cOuter2 = [ D_bot[0] - uBotD[0] * Lout, D_bot[1] - uBotD[1] * Lout ];
 
-    // Inner bridge A_bot -> A_top
     var uBotA = norm2(A_bot[0] - cpB2[0], A_bot[1] - cpB2[1]);
     var uTopA = norm2(cpT1[0] - A_top[0], cpT1[1] - A_top[1]);
     var distInner = Math.hypot(A_top[0] - A_bot[0], A_top[1] - A_bot[1]);
@@ -767,44 +942,42 @@
     };
   }
 
-  function getCanonicalTopCurve() {
-    var info = getCanonicalGeometryInfo();
+  function getCanonicalTopCurve(p) {
+    var info = getCanonicalGeometryInfo(p);
     return {
       getPoint: function(t) {
-        var p = bezierPoint(info.A_top, info.cpT1, info.cpT2, info.D_top, Math.max(0, Math.min(1, t)));
-        return new THREE.Vector2(p[0], p[1]);
+        var pt = bezierPoint(info.A_top, info.cpT1, info.cpT2, info.D_top, Math.max(0, Math.min(1, t)));
+        return new THREE.Vector2(pt[0], pt[1]);
       }
     };
   }
 
-  function getCanonicalBottomCurve() {
-    var info = getCanonicalGeometryInfo();
+  function getCanonicalBottomCurve(p) {
+    var info = getCanonicalGeometryInfo(p);
     return {
       getPoint: function(t) {
-        var p = bezierPoint(info.D_bot, info.cpB1, info.cpB2, info.A_bot, Math.max(0, Math.min(1, t)));
-        return new THREE.Vector2(p[0], p[1]);
+        var pt = bezierPoint(info.D_bot, info.cpB1, info.cpB2, info.A_bot, Math.max(0, Math.min(1, t)));
+        return new THREE.Vector2(pt[0], pt[1]);
       }
     };
   }
 
   function lidPos(t, curve) {
-    if (!curve) curve = getCanonicalTopCurve();
-    var p = curve.getPoint(Math.max(0, Math.min(1, t)));
-    return [p.x, p.y];
+    var pt = curve.getPoint(Math.max(0, Math.min(1, t)));
+    return [pt.x, pt.y];
   }
 
   function lidFrame(t, curve) {
-    if (!curve) curve = getCanonicalTopCurve();
     var eps = 0.004;
     var p1 = lidPos(Math.max(0, t - eps), curve);
     var p2 = lidPos(Math.min(1, t + eps), curve);
     var tx = p2[0] - p1[0], ty = p2[1] - p1[1];
     var len = Math.hypot(tx, ty) || 1;
     tx /= len; ty /= len;
-    var p = lidPos(t, curve);
+    var pt = lidPos(t, curve);
     var nx = ty, ny = -tx;
     if (ny < 0) { nx = -nx; ny = -ny; }
-    return { x: p[0], y: p[1], nx: nx, ny: ny };
+    return { x: pt[0], y: pt[1], nx: nx, ny: ny };
   }
 
   function cleanPoly(poly) {
@@ -827,18 +1000,18 @@
   }
 
   // ============================================================
-  // UNIFIED LASH POLYGON (follows outer bridge smoothly)
+  // UNIFIED LASH POLYGON
   // ============================================================
-  function buildUnifiedLashPoly() {
+  function buildUnifiedLashPoly(p) {
     var N = 32;
-    var info = getCanonicalGeometryInfo();
-    var topCurve = getCanonicalTopCurve();
-    var botCurve = getCanonicalBottomCurve();
+    var info = getCanonicalGeometryInfo(p);
+    var topCurve = getCanonicalTopCurve(p);
+    var botCurve = getCanonicalBottomCurve(p);
 
-    var startTh = Math.max(0.0005, params.lashStartThickness);
-    var maxTopTh = params.lashThickness;
-    var peak = Math.max(0.05, Math.min(1, params.lashPeak));
-    var maxBotTh = Math.max(0.0005, params.lowerLashThickness);
+    var startTh = Math.max(0.0005, p.lashStartThickness);
+    var maxTopTh = p.lashThickness;
+    var peak = Math.max(0.05, Math.min(1, p.lashPeak));
+    var maxBotTh = Math.max(0.0005, p.lowerLashThickness);
 
     function topThAt(t) {
       if (t <= peak) {
@@ -875,13 +1048,12 @@
       var f = lidFrame(t, botCurve);
       botInner.push([f.x, f.y]);
     }
-    // Follow outer bridge from D_bot -> D_top so lash doesn't cut straight across
     if (info.distOuter > 0.0005) {
       var NB2 = 16;
       for (var i = 1; i <= NB2; i++) {
         var tt = 1 - i / NB2;
-        var p = bezierPoint(info.D_top, info.cOuter1, info.cOuter2, info.D_bot, tt);
-        botInner.push([p[0], p[1]]);
+        var pt = bezierPoint(info.D_top, info.cOuter1, info.cOuter2, info.D_bot, tt);
+        botInner.push([pt[0], pt[1]]);
       }
     }
 
@@ -892,8 +1064,8 @@
       topInner.push([f.x, f.y]);
     }
 
-    var wingAng = params.lashWingAngle * Math.PI / 180;
-    var wingLen = params.lashWingLen;
+    var wingAng = p.lashWingAngle * Math.PI / 180;
+    var wingLen = p.lashWingLen;
     var hasWing = wingLen > 0.001;
     var wingTip = [
       info.D_top[0] - Math.cos(wingAng) * wingLen,
@@ -910,23 +1082,23 @@
     return cleanPoly(poly);
   }
 
-  function buildUnifiedLashGeom(mirror) {
+  function buildUnifiedLashGeom(mirror, p) {
     var sign = mirror ? -1 : 1;
-    return createShapeGeo(buildUnifiedLashPoly(), sign);
+    return createShapeGeo(buildUnifiedLashPoly(p), sign);
   }
 
   // ============================================================
   // CREASE GEOMETRY
   // ============================================================
-  function buildCreaseGeom(mirror) {
+  function buildCreaseGeom(mirror, p) {
     var sign = mirror ? -1 : 1;
     var N = 32;
-    var off = params.creaseOffset;
-    var thMax = params.creaseThickness;
-    var topCurve = getCanonicalTopCurve();
+    var off = p.creaseOffset;
+    var thMax = p.creaseThickness;
+    var topCurve = getCanonicalTopCurve(p);
 
     var tStart = 0.05;
-    var tEnd = Math.min(0.95, tStart + params.creaseLength);
+    var tEnd = Math.min(0.95, tStart + p.creaseLength);
 
     var centers = [];
     for (var i = 0; i <= N; i++) {
@@ -966,26 +1138,22 @@
   }
 
   // ============================================================
-  // BROW GEOMETRY
+  // BROW GEOMETRY WITH NOTCH (cut/slit)
   // ============================================================
-  function buildBrowGeom(mirror) {
+  function buildBrowGeom(mirror, p) {
     var sign = mirror ? -1 : 1;
-    var N = 40;
-    var len = params.browLength;
+    var len = p.browLength;
     var x0 = 0.55;
     var x1 = 0.55 - len;
 
-    var tailLen = params.browTailLen;
-    var tailAngRad = params.browTailAngle * Math.PI / 180;
-
-    var thicknessBoost = 1;
-    if (len < 0.7) thicknessBoost = Math.min(2.5, 0.7 / len);
+    var tailLen = p.browTailLen;
+    var tailAngRad = p.browTailAngle * Math.PI / 180;
+    var thicknessBoost = len < 0.7 ? Math.min(2.5, 0.7 / len) : 1;
 
     function centerCurve(u) {
       var x = x0 + (x1 - x0) * u;
-      var arch = params.browArch * Math.sin(Math.PI * u);
-      var tilt = params.browTilt * (u - 0.5);
-
+      var arch = p.browArch * Math.sin(Math.PI * u);
+      var tilt = p.browTilt * (u - 0.5);
       var flick = 0;
       if (tailLen > 0.001 && u > 0.75) {
         var t = (u - 0.75) / 0.25;
@@ -993,13 +1161,12 @@
       }
       var dx = -flick * Math.cos(tailAngRad);
       var dy =  flick * Math.sin(tailAngRad);
-
-      return [x + dx, params.browY + arch + tilt + dy];
+      return [x + dx, p.browY + arch + tilt + dy];
     }
 
     function thicknessAt(u) {
       var envelope = Math.sin(Math.PI * u);
-      var base = params.browInnerThick * (1 - u) + params.browOuterThick * u;
+      var base = p.browInnerThick * (1 - u) + p.browOuterThick * u;
       return envelope * base * thicknessBoost;
     }
 
@@ -1015,31 +1182,112 @@
       return [nx, ny];
     }
 
-    var topPts = [], botPts = [];
-    for (var i = 0; i <= N; i++) {
-      var u = i / N;
+    function topPointAt(u) {
       var c = centerCurve(u);
       var half = thicknessAt(u) * 0.5;
       var n = normalAt(u);
-      topPts.push([c[0] + n[0] * half, c[1] + n[1] * half]);
-      botPts.push([c[0] - n[0] * half, c[1] - n[1] * half]);
+      return [c[0] + n[0] * half, c[1] + n[1] * half];
+    }
+    function botPointAt(u) {
+      var c = centerCurve(u);
+      var half = thicknessAt(u) * 0.5;
+      var n = normalAt(u);
+      return [c[0] - n[0] * half, c[1] - n[1] * half];
     }
 
+    var notchW = Math.max(0, Math.min(0.25, p.browNotchW || 0));
+    var notchPos = Math.max(0.08, Math.min(0.92, p.browNotchPos != null ? p.browNotchPos : 0.55));
+    var skew = Math.max(-0.9, Math.min(0.9, p.browNotchSkew || 0));
+
+    if (notchW > 0.001 && notchPos > 0.06 && notchPos < 0.94) {
+      var shift = skew * notchW * 0.5;
+      var botC = notchPos - shift;
+      var topC = notchPos + shift;
+      var botL = botC - notchW / 2;
+      var botR = botC + notchW / 2;
+      var topL = topC - notchW / 2;
+      var topR = topC + notchW / 2;
+
+      botL = Math.max(0.01, Math.min(0.96, botL));
+      botR = Math.max(0.02, Math.min(0.99, botR));
+      topL = Math.max(0.01, Math.min(0.96, topL));
+      topR = Math.max(0.02, Math.min(0.99, topR));
+      if (botL >= botR) botR = botL + 0.005;
+      if (topL >= topR) topR = topL + 0.005;
+
+      var Nseg = 28;
+      var shapes = [];
+
+      // Segment 1: from inner (0) to cut
+      if (Math.min(topL, botL) > 0.005) {
+        var seg1Top = [], seg1Bot = [];
+        for (var i = 0; i <= Nseg; i++) {
+          var uT = topL * (i / Nseg);
+          var uB = botL * (i / Nseg);
+          seg1Top.push(topPointAt(uT));
+          seg1Bot.push(botPointAt(uB));
+        }
+        var poly1 = [];
+        for (var i = 0; i <= Nseg; i++) poly1.push(seg1Top[i]);
+        for (var i = Nseg; i >= 0; i--) poly1.push(seg1Bot[i]);
+        poly1 = cleanPoly(poly1);
+        if (poly1.length > 2) {
+          var sh1 = new THREE.Shape();
+          sh1.moveTo(sign * poly1[0][0], poly1[0][1]);
+          for (var j = 1; j < poly1.length; j++) sh1.lineTo(sign * poly1[j][0], poly1[j][1]);
+          sh1.closePath();
+          shapes.push(sh1);
+        }
+      }
+
+      // Segment 2: from cut to outer (1)
+      if (1 - Math.max(topR, botR) > 0.005) {
+        var seg2Top = [], seg2Bot = [];
+        for (var i = 0; i <= Nseg; i++) {
+          var uT2 = topR + (1 - topR) * (i / Nseg);
+          var uB2 = botR + (1 - botR) * (i / Nseg);
+          seg2Top.push(topPointAt(uT2));
+          seg2Bot.push(botPointAt(uB2));
+        }
+        var poly2 = [];
+        for (var i = 0; i <= Nseg; i++) poly2.push(seg2Top[i]);
+        for (var i = Nseg; i >= 0; i--) poly2.push(seg2Bot[i]);
+        poly2 = cleanPoly(poly2);
+        if (poly2.length > 2) {
+          var sh2 = new THREE.Shape();
+          sh2.moveTo(sign * poly2[0][0], poly2[0][1]);
+          for (var j = 1; j < poly2.length; j++) sh2.lineTo(sign * poly2[j][0], poly2[j][1]);
+          sh2.closePath();
+          shapes.push(sh2);
+        }
+      }
+
+      if (shapes.length > 0) {
+        return new THREE.ShapeGeometry(shapes);
+      }
+    }
+
+    // No notch: single full brow
+    var N = 40;
+    var topPts = [], botPts = [];
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      topPts.push(topPointAt(u));
+      botPts.push(botPointAt(u));
+    }
     var poly = [];
     for (var i = 0; i <= N; i++) poly.push(topPts[i]);
     for (var i = N - 1; i >= 0; i--) poly.push(botPts[i]);
-
     return createShapeGeo(cleanPoly(poly), sign);
   }
 
   // ============================================================
-  // EYE CONTOUR + STENCIL MASK + THICK TOP EDGE + SMOOTH BRIDGES
+  // EYE CONTOUR + STENCIL MASK + TOP EDGE + SMOOTH BRIDGES
   // ============================================================
-  function buildEyeGeoms(mirror) {
+  function buildEyeGeoms(mirror, p) {
     var sign = mirror ? -1 : 1;
-    var info = getCanonicalGeometryInfo();
+    var info = getCanonicalGeometryInfo(p);
 
-    // Stencil mask Shape with smooth corner bridges
     var shape = new THREE.Shape();
     shape.moveTo(sign * info.A_top[0], info.A_top[1]);
     shape.bezierCurveTo(
@@ -1078,8 +1326,8 @@
     var cSide = new THREE.Color(params.sideEdgeColor);
     var split = params.colorSplit;
 
-    var topCurve = getCanonicalTopCurve();
-    var botCurve = getCanonicalBottomCurve();
+    var topCurve = getCanonicalTopCurve(p);
+    var botCurve = getCanonicalBottomCurve(p);
     var N = 64;
     var topSamples = [];
     var botSamples = [];
@@ -1105,14 +1353,13 @@
       pushSeg(botSamples[i], botSamples[i + 1], color);
     }
 
-    // Smooth bridges (sampled cubic beziers) instead of straight sticks
     var NB = 24;
     if (info.distOuter > 0.0005) {
       var prev = new THREE.Vector2(info.D_top[0], info.D_top[1]);
       for (var i = 1; i <= NB; i++) {
         var t = i / NB;
-        var p = bezierPoint(info.D_top, info.cOuter1, info.cOuter2, info.D_bot, t);
-        var curr = new THREE.Vector2(p[0], p[1]);
+        var pt = bezierPoint(info.D_top, info.cOuter1, info.cOuter2, info.D_bot, t);
+        var curr = new THREE.Vector2(pt[0], pt[1]);
         pushSeg(prev, curr, cSide);
         prev = curr;
       }
@@ -1121,8 +1368,8 @@
       var prev = new THREE.Vector2(info.A_bot[0], info.A_bot[1]);
       for (var i = 1; i <= NB; i++) {
         var t = i / NB;
-        var p = bezierPoint(info.A_bot, info.cInner1, info.cInner2, info.A_top, t);
-        var curr = new THREE.Vector2(p[0], p[1]);
+        var pt = bezierPoint(info.A_bot, info.cInner1, info.cInner2, info.A_top, t);
+        var curr = new THREE.Vector2(pt[0], pt[1]);
         pushSeg(prev, curr, cSide);
         prev = curr;
       }
@@ -1161,7 +1408,8 @@
 
   function createEye(isRight, stencilRef, renderBase) {
     var mirror = isRight;
-    var geomSet = buildEyeGeoms(mirror);
+    var p = getEyeParams(mirror);
+    var geomSet = buildEyeGeoms(mirror, p);
     var group = new THREE.Group();
 
     var mask = new THREE.Mesh(geomSet.geo, new THREE.MeshBasicMaterial({
@@ -1219,7 +1467,7 @@
     var contour = new THREE.LineSegments(geomSet.contourGeo, new THREE.LineBasicMaterial({
       vertexColors: true, depthWrite: false, depthTest: false
     }));
-    contour.renderOrder = renderBase + 7; // above lashes
+    contour.renderOrder = renderBase + 7;
     group.add(contour);
 
     var topEdge = null;
@@ -1230,19 +1478,24 @@
       group.add(topEdge);
     }
 
-    var crease = new THREE.Mesh(buildCreaseGeom(mirror), creaseMat);
+    var crease = new THREE.Mesh(buildCreaseGeom(mirror, p), creaseMat);
     crease.position.z = 0.003;
     crease.renderOrder = renderBase + 5;
     crease.visible = params.creaseVisible;
     group.add(crease);
 
-    var lash = new THREE.Mesh(buildUnifiedLashGeom(mirror), lashMat);
+    var lash = new THREE.Mesh(buildUnifiedLashGeom(mirror, p), lashMat);
     lash.position.z = 0.004;
     lash.renderOrder = renderBase + 6;
     lash.visible = params.lashVisible;
     group.add(lash);
 
-    var brow = new THREE.Mesh(buildBrowGeom(mirror), browMat);
+    var browMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(p.browColor),
+      transparent: true, opacity: 1,
+      side: THREE.DoubleSide, depthWrite: false, depthTest: false
+    });
+    var brow = new THREE.Mesh(buildBrowGeom(mirror, p), browMat);
     brow.position.z = 0.004;
     brow.renderOrder = renderBase + 6;
     brow.visible = params.browVisible;
@@ -1263,24 +1516,40 @@
   createEye(false, 2, 20);
 
   // ============================================================
+  // PUPIL SHAPE UPDATE
+  // ============================================================
+  function updatePupilGeometry() {
+    var newGeo = buildPupilGeo(params.pupilExp);
+    if (pupilGeo) pupilGeo.dispose();
+    pupilGeo = newGeo;
+    for (var i = 0; i < eyes.length; i++) {
+      eyes[i].pupil.geometry = pupilGeo;
+    }
+  }
+
+  function applyPupilShape() {
+    updatePupilGeometry();
+    applyIrisParams();
+  }
+
+  // ============================================================
   // APPLY FUNCTIONS
   // ============================================================
   function applyIrisParams() {
-    // Contour center (canonical)
-    var cx = (params.innerX - params.outerX) / 2;
-    var cy = (params.innerYTop + params.innerYBot + params.outerYTop + params.outerYBot) / 4;
-
     for (var i = 0; i < eyes.length; i++) {
       var e = eyes[i];
+      var p = getEyeParams(e.mirror);
+      var cx = (p.innerX - p.outerX) / 2;
+      var cy = (p.innerYTop + p.innerYBot + p.outerYTop + p.outerYBot) / 4;
       var s = e.mirror ? -1 : 1;
-      var ix = s * cx + params.gazeX;
-      var iy = cy + params.gazeY;
+      var ix = s * cx + p.gazeX;
+      var iy = cy + p.gazeY;
 
-      e.iris.scale.set(params.irisW, params.irisH, 1);
+      e.iris.scale.set(p.irisW, p.irisH, 1);
       e.iris.position.set(ix, iy, 0);
-      e.irisLine.scale.set(params.irisW, params.irisH, 1);
+      e.irisLine.scale.set(p.irisW, p.irisH, 1);
       e.irisLine.position.set(ix, iy, 0.001);
-      e.pupil.scale.set(params.pupilW, params.pupilH, 1);
+      e.pupil.scale.set(p.pupilW, p.pupilH, 1);
       e.pupil.position.set(ix, iy, 0.001);
     }
   }
@@ -1321,7 +1590,8 @@
   function applyEyeShape() {
     for (var i = 0; i < eyes.length; i++) {
       var eye = eyes[i];
-      var gs = buildEyeGeoms(eye.mirror);
+      var p = getEyeParams(eye.mirror);
+      var gs = buildEyeGeoms(eye.mirror, p);
       eye.mask.geometry.dispose();
       eye.mask.geometry = gs.geo;
       eye.contour.geometry.dispose();
@@ -1340,19 +1610,19 @@
       }
 
       eye.crease.geometry.dispose();
-      eye.crease.geometry = buildCreaseGeom(eye.mirror);
+      eye.crease.geometry = buildCreaseGeom(eye.mirror, p);
       eye.lash.geometry.dispose();
-      eye.lash.geometry = buildUnifiedLashGeom(eye.mirror);
+      eye.lash.geometry = buildUnifiedLashGeom(eye.mirror, p);
     }
-    // Recenter iris when contour center changes
     applyIrisParams();
   }
 
   function applyLashShape() {
     for (var i = 0; i < eyes.length; i++) {
       var eye = eyes[i];
+      var p = getEyeParams(eye.mirror);
       eye.lash.geometry.dispose();
-      eye.lash.geometry = buildUnifiedLashGeom(eye.mirror);
+      eye.lash.geometry = buildUnifiedLashGeom(eye.mirror, p);
       eye.lash.visible = params.lashVisible;
     }
   }
@@ -1360,8 +1630,9 @@
   function applyCreaseShape() {
     for (var i = 0; i < eyes.length; i++) {
       var eye = eyes[i];
+      var p = getEyeParams(eye.mirror);
       eye.crease.geometry.dispose();
-      eye.crease.geometry = buildCreaseGeom(eye.mirror);
+      eye.crease.geometry = buildCreaseGeom(eye.mirror, p);
       eye.crease.visible = params.creaseVisible;
     }
   }
@@ -1369,19 +1640,22 @@
   function applyBrowShape() {
     for (var i = 0; i < eyes.length; i++) {
       var eye = eyes[i];
+      var p = getEyeParams(eye.mirror);
       eye.brow.geometry.dispose();
-      eye.brow.geometry = buildBrowGeom(eye.mirror);
+      eye.brow.geometry = buildBrowGeom(eye.mirror, p);
       eye.brow.visible = params.browVisible;
     }
   }
 
   function applyColors() {
     for (var i = 0; i < eyes.length; i++) {
-      eyes[i].iris.material.color.set(params.irisColor);
+      var e = eyes[i];
+      var p = getEyeParams(e.mirror);
+      e.iris.material.color.set(params.irisColor);
+      e.brow.material.color.set(p.browColor);
     }
     lashMat.color.set(params.lashColor);
     creaseMat.color.set(params.creaseColor);
-    browMat.color.set(params.browColor);
     topEdgeMat.color.set(params.topEdgeColor);
   }
 
@@ -1394,6 +1668,7 @@
   }
 
   function applyAll() {
+    updatePupilGeometry();
     applyIrisParams();
     applyEyePosition();
     applyEyeShape();
@@ -1403,7 +1678,40 @@
   }
 
   // ============================================================
-  // PERSISTENCE (keep V4 to preserve user sliders)
+  // USER PRESETS STORAGE
+  // ============================================================
+  var USER_PRESETS_KEY = 'animeEyeUserPresetsV1';
+  var userPresets = [];
+
+  function loadUserPresets() {
+    try {
+      var raw = localStorage.getItem(USER_PRESETS_KEY);
+      if (!raw) return;
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        userPresets = arr.filter(function(it) {
+          return it && typeof it.name === 'string' && it.params && typeof it.params === 'object';
+        }).map(function(it, idx) {
+          return {
+            id: it.id || ('p' + Date.now() + idx),
+            name: it.name,
+            params: it.params
+          };
+        });
+      }
+    } catch (e) {
+      userPresets = [];
+    }
+  }
+
+  function saveUserPresets() {
+    try {
+      localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(userPresets));
+    } catch (e) {}
+  }
+
+  // ============================================================
+  // SETTINGS PERSISTENCE
   // ============================================================
   var STORAGE_KEY = 'animeEyeSettingsV4';
 
@@ -1420,7 +1728,7 @@
         }
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) { /* ignore */ }
+    } catch (e) {}
   }
 
   function loadSettings() {
@@ -1429,7 +1737,7 @@
       if (!raw) return false;
       var data = JSON.parse(raw);
       if (data.params) {
-        params = Object.assign({}, DEFAULT_PARAMS, data.params);
+        params = makeParamsFrom(data.params);
       }
       if (data.activePreset !== undefined) activePreset = data.activePreset;
       if (data.underlay) {
@@ -1473,7 +1781,205 @@
   });
 
   // ============================================================
-  // UI: CHECKBOXES
+  // PRESET MANAGEMENT UI
+  // ============================================================
+  var presetListEl = document.getElementById('presetList');
+  var presetNameEl = document.getElementById('presetName');
+  var presetStatusEl = document.getElementById('presetStatus');
+
+  function setPresetStatus(msg) {
+    presetStatusEl.textContent = msg || '';
+  }
+
+  function refreshPresetList() {
+    var sel = presetListEl;
+    sel.innerHTML = '<option value="">— Выберите —</option>';
+    userPresets.forEach(function(pr) {
+      var opt = document.createElement('option');
+      opt.value = pr.id;
+      opt.textContent = pr.name;
+      sel.appendChild(opt);
+    });
+    if (activePreset && activePreset.indexOf('user:') === 0) {
+      var id = activePreset.slice(5);
+      if (userPresets.some(function(x){ return x.id === id; })) {
+        sel.value = id;
+      } else {
+        sel.value = '';
+      }
+    } else {
+      sel.value = '';
+    }
+  }
+
+  function clearActivePreset() {
+    if (activePreset !== null) {
+      activePreset = null;
+      updatePresetButtons();
+    }
+  }
+
+  function findPresetById(id) {
+    for (var i = 0; i < userPresets.length; i++) {
+      if (userPresets[i].id === id) return userPresets[i];
+    }
+    return null;
+  }
+
+  function findPresetByName(name) {
+    for (var i = 0; i < userPresets.length; i++) {
+      if (userPresets[i].name === name) return userPresets[i];
+    }
+    return null;
+  }
+
+  function makeUniquePresetName(name) {
+    if (!findPresetByName(name)) return name;
+    var base = name;
+    var n = 2;
+    while (findPresetByName(base + ' (' + n + ')')) n++;
+    return base + ' (' + n + ')';
+  }
+
+  function applyUserPreset(pr) {
+    params = makeParamsFrom(pr.params);
+    activePreset = 'user:' + pr.id;
+    presetNameEl.value = pr.name;
+    syncUI();
+    applyAll();
+    updatePresetButtons();
+    saveSettings();
+    setPresetStatus('Загружен: ' + pr.name);
+  }
+
+  presetListEl.addEventListener('change', function() {
+    var id = presetListEl.value;
+    if (!id) {
+      activePreset = null;
+      updatePresetButtons();
+      return;
+    }
+    var pr = findPresetById(id);
+    if (pr) {
+      applyUserPreset(pr);
+      refreshPresetList();
+    }
+  });
+
+  document.getElementById('btnPresetSaveNew').addEventListener('click', function() {
+    var name = presetNameEl.value.trim();
+    if (!name) name = 'Пресет ' + (userPresets.length + 1);
+    var existing = findPresetByName(name);
+    if (existing) {
+      existing.params = cloneParams(params);
+      activePreset = 'user:' + existing.id;
+      saveUserPresets();
+      refreshPresetList();
+      updatePresetButtons();
+      setPresetStatus('Обновлён: ' + existing.name);
+    } else {
+      var id = 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
+      userPresets.push({ id: id, name: name, params: cloneParams(params) });
+      activePreset = 'user:' + id;
+      saveUserPresets();
+      refreshPresetList();
+      updatePresetButtons();
+      setPresetStatus('Сохранён: ' + name);
+    }
+    presetNameEl.value = name;
+    saveSettings();
+  });
+
+  document.getElementById('btnPresetUpdate').addEventListener('click', function() {
+    var id = presetListEl.value;
+    if (!id) { setPresetStatus('Выберите пресет в списке'); return; }
+    var pr = findPresetById(id);
+    if (!pr) return;
+    var name = presetNameEl.value.trim();
+    if (!name) name = pr.name;
+    // check rename conflict
+    var other = findPresetByName(name);
+    if (other && other.id !== pr.id) {
+      name = makeUniquePresetName(name);
+    }
+    pr.name = name;
+    pr.params = cloneParams(params);
+    activePreset = 'user:' + pr.id;
+    saveUserPresets();
+    refreshPresetList();
+    updatePresetButtons();
+    presetNameEl.value = name;
+    setPresetStatus('Обновлён: ' + name);
+    saveSettings();
+  });
+
+  document.getElementById('btnPresetDelete').addEventListener('click', function() {
+    var id = presetListEl.value;
+    if (!id) { setPresetStatus('Выберите пресет в списке'); return; }
+    var pr = findPresetById(id);
+    if (!pr) return;
+    userPresets = userPresets.filter(function(x){ return x.id !== id; });
+    if (activePreset === 'user:' + id) activePreset = null;
+    saveUserPresets();
+    refreshPresetList();
+    updatePresetButtons();
+    presetNameEl.value = '';
+    setPresetStatus('Удалён: ' + pr.name);
+  });
+
+  document.getElementById('btnPresetExport').addEventListener('click', function() {
+    if (userPresets.length === 0) {
+      setPresetStatus('Нет сохранённых пресетов для экспорта');
+      return;
+    }
+    var data = { type: 'anime-eye-presets', version: 1, presets: userPresets };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'anime-eye-presets.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    setPresetStatus('Экспортировано пресетов: ' + userPresets.length);
+  });
+
+  document.getElementById('btnPresetImport').addEventListener('click', function() {
+    document.getElementById('presetImportFile').click();
+  });
+
+  document.getElementById('presetImportFile').addEventListener('change', function(e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function() {
+      try {
+        var data = JSON.parse(reader.result);
+        var arr = Array.isArray(data) ? data : (data && Array.isArray(data.presets) ? data.presets : null);
+        if (!arr) throw new Error('Неверный формат');
+        var importedCount = 0;
+        arr.forEach(function(item, idx) {
+          if (!item || typeof item.name !== 'string' || !item.params || typeof item.params !== 'object') return;
+          var name = makeUniquePresetName(item.name);
+          var id = 'p' + Date.now() + idx + Math.random().toString(36).slice(2, 6);
+          userPresets.push({ id: id, name: name, params: cloneParams(item.params) });
+          importedCount++;
+        });
+        if (importedCount === 0) throw new Error('Нет валидных пресетов');
+        saveUserPresets();
+        refreshPresetList();
+        setPresetStatus('Импортировано пресетов: ' + importedCount);
+      } catch (err) {
+        setPresetStatus('Ошибка импорта: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // ============================================================
+  // UI: CHECKBOXES & CLOSE LINK
   // ============================================================
   document.getElementById('chkEyeContour').addEventListener('change', function(e) {
     equatorLine.visible = e.target.checked;
@@ -1500,19 +2006,34 @@
     saveSettings();
   });
 
+  document.getElementById('chkCloseLink').addEventListener('change', function(e) {
+    params.closeLinked = e.target.checked;
+    if (params.closeLinked) {
+      params.eyeCloseR = params.eyeCloseL;
+      document.getElementById('sEyeCloseR').value = params.eyeCloseR;
+      document.getElementById('vEyeCloseR').textContent = params.eyeCloseR.toFixed(2);
+      applyEyeShape();
+      clearActivePreset();
+    }
+    saveSettings();
+  });
+
   // ============================================================
-  // UI: SLIDERS & COLORS
+  // UI: SLIDERS (GLOBAL)
   // ============================================================
   var sliderConfigs = [
     ['sIrisW',        'vIrisW',        'irisW',             3, '',  applyIrisParams],
     ['sIrisH',        'vIrisH',        'irisH',             3, '',  applyIrisParams],
     ['sPupilW',       'vPupilW',       'pupilW',            3, '',  applyIrisParams],
     ['sPupilH',       'vPupilH',       'pupilH',            3, '',  applyIrisParams],
+    ['sPupilExp',     'vPupilExp',     'pupilExp',          1, '',  applyPupilShape],
     ['sGazeX',        'vGazeX',        'gazeX',             3, '',  applyIrisParams],
     ['sGazeY',        'vGazeY',        'gazeY',             3, '',  applyIrisParams],
     ['sEyePhi',       'vEyePhi',       'eyePhi',            1, '°', applyEyePosition],
     ['sEyeHeight',    'vEyeHeight',    'eyeHeight',         2, '',  applyEyePosition],
     ['sEyeRoll',      'vEyeRoll',      'eyeRoll',           0, '°', applyEyePosition],
+    ['sEyeCloseL',    'vEyeCloseL',    'eyeCloseL',         2, '',  applyEyeShape],
+    ['sEyeCloseR',    'vEyeCloseR',    'eyeCloseR',         2, '',  applyEyeShape],
     ['sInnerX',       'vInnerX',       'innerX',            2, '',  applyEyeShape],
     ['sOuterX',       'vOuterX',       'outerX',            2, '',  applyEyeShape],
     ['sInnerYTop',    'vInnerYTop',    'innerYTop',         3, '',  applyEyeShape],
@@ -1544,7 +2065,10 @@
     ['sBrowInThick',  'vBrowInThick',  'browInnerThick',    3, '',  applyBrowShape],
     ['sBrowOutThick', 'vBrowOutThick', 'browOuterThick',    3, '',  applyBrowShape],
     ['sBrowTailLen',  'vBrowTailLen',  'browTailLen',       3, '',  applyBrowShape],
-    ['sBrowTailAng',  'vBrowTailAng',  'browTailAngle',     0, '°', applyBrowShape]
+    ['sBrowTailAng',  'vBrowTailAng',  'browTailAngle',     0, '°', applyBrowShape],
+    ['sBrowNotchW',   'vBrowNotchW',   'browNotchW',        3, '',  applyBrowShape],
+    ['sBrowNotchPos', 'vBrowNotchPos', 'browNotchPos',      2, '',  applyBrowShape],
+    ['sBrowNotchSkew','vBrowNotchSkew','browNotchSkew',     2, '',  applyBrowShape]
   ];
 
   sliderConfigs.forEach(function(cfg) {
@@ -1555,16 +2079,117 @@
       var v = parseFloat(slider.value);
       params[key] = v;
       valueEl.textContent = v.toFixed(dec) + suffix;
+
+      if (key === 'eyeCloseL' && params.closeLinked) {
+        params.eyeCloseR = v;
+        document.getElementById('sEyeCloseR').value = v;
+        document.getElementById('vEyeCloseR').textContent = v.toFixed(2);
+      } else if (key === 'eyeCloseR' && params.closeLinked) {
+        params.eyeCloseL = v;
+        document.getElementById('sEyeCloseL').value = v;
+        document.getElementById('vEyeCloseL').textContent = v.toFixed(2);
+      }
+
       applyFn();
       if (SHAPE_KEYS[key] && activePreset !== null) {
-        activePreset = null;
-        updatePresetButtons();
+        clearActivePreset();
       }
       saveSettings();
     });
     valueEl.textContent = parseFloat(slider.value).toFixed(dec) + suffix;
   });
 
+  // Goat pupil button
+  document.getElementById('btnGoatPupil').addEventListener('click', function() {
+    params.pupilExp = 4.0;
+    params.pupilW = 0.30;
+    params.pupilH = 0.045;
+    syncUI();
+    applyPupilShape();
+    clearActivePreset();
+    saveSettings();
+  });
+
+  // ============================================================
+  // RIGHT BROW (ASYMMETRIC) UI
+  // ============================================================
+  var rightBrowConfigs = [
+    ['sBrowRY',         'vBrowRY',         'browY',          2, ''],
+    ['sBrowRLen',       'vBrowRLen',       'browLength',     2, ''],
+    ['sBrowRArch',      'vBrowRArch',      'browArch',       3, ''],
+    ['sBrowRTilt',      'vBrowRTilt',      'browTilt',       3, ''],
+    ['sBrowRInThick',   'vBrowRInThick',   'browInnerThick', 3, ''],
+    ['sBrowROutThick',  'vBrowROutThick',  'browOuterThick', 3, ''],
+    ['sBrowRTailLen',   'vBrowRTailLen',   'browTailLen',    3, ''],
+    ['sBrowRTailAng',   'vBrowRTailAng',   'browTailAngle',  0, '°'],
+    ['sBrowRNotchW',    'vBrowRNotchW',    'browNotchW',     3, ''],
+    ['sBrowRNotchPos',  'vBrowRNotchPos',  'browNotchPos',   2, ''],
+    ['sBrowRNotchSkew', 'vBrowRNotchSkew', 'browNotchSkew',  2, '']
+  ];
+
+  rightBrowConfigs.forEach(function(cfg) {
+    var slider = document.getElementById(cfg[0]);
+    var valueEl = document.getElementById(cfg[1]);
+    var key = cfg[2], dec = cfg[3], suffix = cfg[4];
+    slider.addEventListener('input', function() {
+      var v = parseFloat(slider.value);
+      if (!params.browR) params.browR = Object.assign({}, BASE_BROW_DEFAULTS);
+      params.browR[key] = v;
+      valueEl.textContent = v.toFixed(dec) + suffix;
+      applyBrowShape();
+      clearActivePreset();
+      saveSettings();
+    });
+    valueEl.textContent = parseFloat(slider.value).toFixed(dec) + suffix;
+  });
+
+  document.getElementById('chkBrowAsym').addEventListener('change', function(e) {
+    params.browAsymEnabled = e.target.checked;
+    document.getElementById('browRightBlock').style.display = e.target.checked ? 'block' : 'none';
+    applyBrowShape();
+    applyColors();
+    clearActivePreset();
+    saveSettings();
+  });
+
+  document.getElementById('btnBrowCopyFromLeft').addEventListener('click', function() {
+    if (!params.browR) params.browR = Object.assign({}, BASE_BROW_DEFAULTS);
+    params.browR.browY = params.browY;
+    params.browR.browLength = params.browLength;
+    params.browR.browArch = params.browArch;
+    params.browR.browTilt = params.browTilt;
+    params.browR.browInnerThick = params.browInnerThick;
+    params.browR.browOuterThick = params.browOuterThick;
+    params.browR.browTailLen = params.browTailLen;
+    params.browR.browTailAngle = params.browTailAngle;
+    params.browR.browNotchW = params.browNotchW;
+    params.browR.browNotchPos = params.browNotchPos;
+    params.browR.browNotchSkew = params.browNotchSkew;
+    params.browR.browColor = params.browColor;
+    syncRightBrowUI();
+    applyBrowShape();
+    applyColors();
+    clearActivePreset();
+    saveSettings();
+  });
+
+  function syncRightBrowUI() {
+    if (!params.browR) params.browR = Object.assign({}, BASE_BROW_DEFAULTS);
+    rightBrowConfigs.forEach(function(cfg) {
+      var slider = document.getElementById(cfg[0]);
+      var valueEl = document.getElementById(cfg[1]);
+      var key = cfg[2];
+      var v = params.browR[key];
+      if (v === undefined) v = BASE_BROW_DEFAULTS[key];
+      slider.value = v;
+      valueEl.textContent = v.toFixed(cfg[3]) + cfg[4];
+    });
+    document.getElementById('cBrowR').value = params.browR.browColor || '#ffffff';
+  }
+
+  // ============================================================
+  // COLORS
+  // ============================================================
   var colorConfigs = [
     ['cIris',     'irisColor',     applyColors],
     ['cTopEdge',  'topEdgeColor',  function(){ applyColors(); applyEyeShape(); }],
@@ -1579,12 +2204,21 @@
     el.addEventListener('input', function() {
       params[c[1]] = el.value;
       c[2]();
+      clearActivePreset();
       saveSettings();
     });
   });
 
+  document.getElementById('cBrowR').addEventListener('input', function(e) {
+    if (!params.browR) params.browR = Object.assign({}, BASE_BROW_DEFAULTS);
+    params.browR.browColor = e.target.value;
+    applyColors();
+    clearActivePreset();
+    saveSettings();
+  });
+
   // ============================================================
-  // PRESETS UI
+  // BUILT-IN PRESETS UI
   // ============================================================
   var btnTareme = document.getElementById('btnTareme');
   var btnTsurime = document.getElementById('btnTsurime');
@@ -1594,6 +2228,17 @@
     btnTareme.classList.toggle('active', activePreset === 'tareme');
     btnTsurime.classList.toggle('active', activePreset === 'tsurime');
     btnSharp.classList.toggle('active', activePreset === 'sharp');
+
+    if (activePreset && activePreset.indexOf('user:') === 0) {
+      var id = activePreset.slice(5);
+      if (userPresets.some(function(x){ return x.id === id; })) {
+        presetListEl.value = id;
+      } else {
+        presetListEl.value = '';
+      }
+    } else {
+      presetListEl.value = '';
+    }
   }
 
   function applyPreset(presetObj, name) {
@@ -1610,13 +2255,14 @@
   btnSharp.addEventListener('click', function() { applyPreset(PRESET_SHARP, 'sharp'); });
 
   // ============================================================
-  // RESET & SYNC UI
+  // SYNC UI
   // ============================================================
   function syncUI() {
     sliderConfigs.forEach(function(cfg) {
       var slider = document.getElementById(cfg[0]);
       var valueEl = document.getElementById(cfg[1]);
       var v = params[cfg[2]];
+      if (v === undefined) v = DEFAULT_PARAMS[cfg[2]];
       slider.value = v;
       valueEl.textContent = v.toFixed(cfg[3]) + cfg[4];
     });
@@ -1627,6 +2273,13 @@
     document.getElementById('chkCrease').checked = params.creaseVisible;
     document.getElementById('chkBrow').checked = params.browVisible;
 
+    // Close link & asym UI
+    document.getElementById('chkCloseLink').checked = params.closeLinked !== false;
+    document.getElementById('chkBrowAsym').checked = !!params.browAsymEnabled;
+    document.getElementById('browRightBlock').style.display = params.browAsymEnabled ? 'block' : 'none';
+    syncRightBrowUI();
+
+    // Underlay
     document.getElementById('chkUnderlay').checked = underlayParams.visible;
     document.getElementById('underlayMode').value = underlayParams.mode;
     document.getElementById('sUnderlayOpacity').value = underlayParams.opacity;
@@ -1641,8 +2294,11 @@
     document.getElementById('vUnderlayRot').textContent = underlayParams.rotation.toFixed(0) + '°';
   }
 
+  // ============================================================
+  // RESET
+  // ============================================================
   document.getElementById('resetBtn').addEventListener('click', function() {
-    params = Object.assign({}, DEFAULT_PARAMS);
+    params = cloneParams(DEFAULT_PARAMS);
     activePreset = null;
     syncUI();
     applyAll();
@@ -1653,7 +2309,9 @@
   // ============================================================
   // INIT
   // ============================================================
+  loadUserPresets();
   loadSettings();
+  refreshPresetList();
   syncUI();
   applyAll();
   updatePresetButtons();
