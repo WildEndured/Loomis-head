@@ -798,16 +798,16 @@
     var A_bot = [ p.innerX, p.innerYBot ];
     var D_bot = [ -p.outerX, p.outerYBot ];
 
-    var outerFl = Math.max(0, p.outerFlick);
-    var innerFl = Math.max(0, p.innerFlick);
+    //var outerFl = Math.max(0, p.outerFlick);
+    //var innerFl = Math.max(0, p.innerFlick);
 
-    var outerAng = Math.max(-30, Math.min(60, p.outerFlickAngle || 20)) * Math.PI / 180;
+    //var outerAng = Math.max(-30, Math.min(60, p.outerFlickAngle || 20)) * Math.PI / 180;
     var D_top = [
       D_bot[0] - Math.sin(outerAng) * outerFl * 0.35,
       p.outerYTop + Math.abs(Math.cos(outerAng)) * outerFl
     ];
 
-    var innerAng = 15 * Math.PI / 180;
+    //var innerAng = 15 * Math.PI / 180;
     var A_top = [
       A_bot[0] + Math.sin(innerAng) * innerFl * 0.35,
       p.innerYTop + Math.abs(Math.cos(innerAng)) * innerFl
