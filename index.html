@@ -285,7 +285,9 @@
       <div class="sub-title">Кривизна век</div>
       <div class="sliders">
         <div class="slider-row"><label>Кривизна верха</label><input type="range" id="sTopArc" min="-0.5" max="0.8" step="0.01" value="0.35"><span class="val" id="vTopArc">0.35</span></div>
+        <div class="slider-row"><label>Наклон верха</label><input type="range" id="sTopArcTilt" min="-0.3" max="0.3" step="0.01" value="0"><span class="val" id="vTopArcTilt">0.00</span></div>
         <div class="slider-row"><label>Кривизна низа</label><input type="range" id="sBotArc" min="-0.2" max="0.8" step="0.01" value="0.35"><span class="val" id="vBotArc">0.35</span></div>
+        <div class="slider-row"><label>Наклон низа</label><input type="range" id="sBotArcTilt" min="-0.3" max="0.3" step="0.01" value="0"><span class="val" id="vBotArcTilt">0.00</span></div>
       </div>
 
       <div class="sub-title">Линии контура</div>
@@ -675,7 +677,8 @@
     outerYTop: 0, outerYBot: 0,
     innerSharp: 1.0, outerSharp: 1.0,
     innerFlick: 0, outerFlick: 0, outerFlickAngle: 20,
-    topArc: 0.35, botArc: 0.35,
+    topArc: 0.35, topArcTilt: 0,
+    botArc: 0.35, botArcTilt: 0,
     topEdgeThickness: 0.015,
     colorSplit: 0.16,
     topEdgeColor: '#ffffff',
@@ -739,7 +742,7 @@
     innerYTop: true, innerYBot: true, outerYTop: true, outerYBot: true,
     innerSharp: true, outerSharp: true,
     innerFlick: true, outerFlick: true, outerFlickAngle: true,
-    topArc: true, botArc: true,
+    topArc: true, topArcTilt: true, botArc: true, botArcTilt: true,
     topEdgeThickness: true, colorSplit: true,
     lashThickness: true, lashStartThickness: true, lashPeak: true,
     lashWingLen: true, lashWingAngle: true, lowerLashThickness: true,
@@ -821,13 +824,14 @@
     var iS = Math.max(0.3, p.innerSharp);
     var oS = Math.max(0.3, p.outerSharp);
 
+    var topArcTilt = p.topArcTilt || 0;
     var cpT1 = [
-      A_top[0] + ttx * (tlen * 0.35 / iS) + tnx * (p.topArc * iS),
-      A_top[1] + tty * (tlen * 0.35 / iS) + tny * (p.topArc * iS)
+      A_top[0] + ttx * (tlen * 0.35 / iS) + tnx * (p.topArc * iS + topArcTilt),
+      A_top[1] + tty * (tlen * 0.35 / iS) + tny * (p.topArc * iS + topArcTilt)
     ];
     var cpT2 = [
-      D_top[0] - ttx * (tlen * 0.35 / oS) + tnx * (p.topArc * oS),
-      D_top[1] - tty * (tlen * 0.35 / oS) + tny * (p.topArc * oS)
+      D_top[0] - ttx * (tlen * 0.35 / oS) + tnx * (p.topArc * oS - topArcTilt),
+      D_top[1] - tty * (tlen * 0.35 / oS) + tny * (p.topArc * oS - topArcTilt)
     ];
 
     var bdx = A_bot[0] - D_bot[0], bdy = A_bot[1] - D_bot[1];
@@ -835,13 +839,14 @@
     var btx = bdx / blen, bty = bdy / blen;
     var bnx = bty, bny = -btx;
 
+    var botArcTilt = p.botArcTilt || 0;
     var cpB1 = [
-      D_bot[0] + btx * (blen * 0.35 / oS) + bnx * (p.botArc * oS),
-      D_bot[1] + bty * (blen * 0.35 / oS) + bny * (p.botArc * oS)
+      D_bot[0] + btx * (blen * 0.35 / oS) + bnx * (p.botArc * oS - botArcTilt),
+      D_bot[1] + bty * (blen * 0.35 / oS) + bny * (p.botArc * oS - botArcTilt)
     ];
     var cpB2 = [
-      A_bot[0] - btx * (blen * 0.35 / iS) + bnx * (p.botArc * iS),
-      A_bot[1] - bty * (blen * 0.35 / iS) + bny * (p.botArc * iS)
+      A_bot[0] - btx * (blen * 0.35 / iS) + bnx * (p.botArc * iS + botArcTilt),
+      A_bot[1] - bty * (blen * 0.35 / iS) + bny * (p.botArc * iS + botArcTilt)
     ];
 
     var uTopD = norm2(D_top[0] - cpT2[0], D_top[1] - cpT2[1]);
@@ -1082,6 +1087,8 @@
       p.innerYTop = p.innerYTop + (p.innerYBot - p.innerYTop) * c;
       p.outerYTop = p.outerYTop + (p.outerYBot - p.outerYTop) * c;
       p.topArc = p.topArc + ((-p.botArc) - p.topArc) * c;
+      p.topArcTilt = p.topArcTilt * (1 - c);
+      p.botArcTilt = p.botArcTilt * (1 - c);
       p.innerFlick = p.innerFlick * (1 - c);
       p.outerFlick = p.outerFlick * (1 - c);
       p.creaseThickness = p.creaseThickness * (1 - c);
@@ -2245,7 +2252,9 @@
     ['sOuterFlick',   'vOuterFlick',   'outerFlick',        3, '',  applyEyeShape],
     ['sOuterFlickAng','vOuterFlickAng','outerFlickAngle',   0, '°', applyEyeShape],
     ['sTopArc',       'vTopArc',       'topArc',            2, '',  applyEyeShape],
+    ['sTopArcTilt',   'vTopArcTilt',   'topArcTilt',        2, '',  applyEyeShape],
     ['sBotArc',       'vBotArc',       'botArc',            2, '',  applyEyeShape],
+    ['sBotArcTilt',   'vBotArcTilt',   'botArcTilt',        2, '',  applyEyeShape],
     ['sTopEdgeThick', 'vTopEdgeThick', 'topEdgeThickness',  3, '',  applyEyeShape],
     ['sColorSplit',   'vColorSplit',   'colorSplit',        2, '',  applyEyeShape],
     ['sLashThick',    'vLashThick',    'lashThickness',     3, '',  applyLashShape],
