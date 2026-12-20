@@ -476,12 +476,14 @@
   var bgImg = document.getElementById('underlayBgImg');
   var underlayInfo = document.getElementById('underlayInfo');
 
+  var UNDERLAY_IMG_KEY = 'animeEyeUnderlayImgV1';
+  var UNDERLAY_NAME_KEY = 'animeEyeUnderlayNameV1';
+
   var underlayParams = {
     visible: true, mode: 'ribbon', opacity: 0.7,
     scale: 1, offsetX: 0, offsetY: 0, rotation: 0
   };
   var underlayTex = null;
-  var currentUnderlayUrl = null;
   var hasUnderlay = false;
 
   function applyUnderlayTransform() {
@@ -519,10 +521,6 @@
 
   function clearUnderlay() {
     hasUnderlay = false;
-    if (currentUnderlayUrl) {
-      URL.revokeObjectURL(currentUnderlayUrl);
-      currentUnderlayUrl = null;
-    }
     if (underlayTex) {
       underlayTex.dispose();
       underlayTex = null;
@@ -533,15 +531,14 @@
     bgImg.removeAttribute('src');
     bgImg.style.display = 'none';
     underlayInfo.textContent = 'Изображение не загружено';
+    try {
+      localStorage.removeItem(UNDERLAY_IMG_KEY);
+      localStorage.removeItem(UNDERLAY_NAME_KEY);
+    } catch (e) {}
     saveSettings();
   }
 
-  function loadUnderlayFromFile(file) {
-    if (!file) return;
-    if (currentUnderlayUrl) URL.revokeObjectURL(currentUnderlayUrl);
-    currentUnderlayUrl = URL.createObjectURL(file);
-
-    var url = currentUnderlayUrl;
+  function loadUnderlayFromDataUrl(dataUrl, name, persist) {
     var img = new Image();
     img.onload = function() {
       if (underlayTex) underlayTex.dispose();
@@ -554,18 +551,43 @@
 
       underlayMat.map = underlayTex;
       underlayMat.needsUpdate = true;
-      bgImg.src = url;
 
-      hasUnderlay = true;
-      underlayInfo.textContent = file.name + ' (' + img.width + '×' + img.height + ')';
-      applyUnderlayTransform();
-      updateUnderlayVisibility();
+      bgImg.onload = function() {
+        hasUnderlay = true;
+        underlayInfo.textContent = name + ' (' + img.width + '×' + img.height + ')';
+        applyUnderlayTransform();
+        updateUnderlayVisibility();
+        if (persist) {
+          try {
+            if (dataUrl.length < 1500000) {
+              localStorage.setItem(UNDERLAY_IMG_KEY, dataUrl);
+              localStorage.setItem(UNDERLAY_NAME_KEY, name);
+            }
+          } catch (e) {}
+        }
+      };
+      bgImg.src = dataUrl;
     };
     img.onerror = function() {
-      underlayInfo.textContent = 'Не удалось загрузить изображение';
-      clearUnderlay();
+      underlayInfo.textContent = 'Не удалось декодировать изображение';
+      hasUnderlay = false;
+      underlayMesh.visible = false;
+      bgImg.style.display = 'none';
     };
-    img.src = url;
+    img.src = dataUrl;
+  }
+
+  function loadUnderlayFromFile(file) {
+    if (!file) return;
+    underlayInfo.textContent = 'Загрузка...';
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      loadUnderlayFromDataUrl(ev.target.result, file.name, true);
+    };
+    reader.onerror = function() {
+      underlayInfo.textContent = 'Ошибка чтения файла';
+    };
+    reader.readAsDataURL(file);
   }
 
   document.getElementById('btnUnderlayLoad').addEventListener('click', function() {
@@ -669,7 +691,6 @@
     browAsymEnabled: false,
     browNotchAsym: false,
     browR: Object.assign({}, BASE_BROW_DEFAULTS),
-    // main (left) brow fields:
     browY: BASE_BROW_DEFAULTS.browY,
     browLength: BASE_BROW_DEFAULTS.browLength,
     browArch: BASE_BROW_DEFAULTS.browArch,
@@ -735,7 +756,7 @@
   var activePreset = null;
 
   // ============================================================
-  // PUPIL GEOMETRY (superellipse for goat pupils)
+  // PUPIL GEOMETRY (superellipse)
   // ============================================================
   function buildPupilGeo(exp) {
     exp = Math.max(0.5, Math.min(8, exp || 2));
@@ -756,48 +777,6 @@
   var pupilGeo = buildPupilGeo(params.pupilExp);
 
   // ============================================================
-  // PER-EYE EFFECTIVE PARAMS
-  // ============================================================
-  function getEyeParams(mirror) {
-    var p = Object.assign({}, params);
-    var c = mirror ? params.eyeCloseR : params.eyeCloseL;
-    c = Math.max(0, Math.min(1, c || 0));
-    if (c > 0) {
-      p.innerYTop = p.innerYTop + (p.innerYBot - p.innerYTop) * c;
-      p.outerYTop = p.outerYTop + (p.outerYBot - p.outerYTop) * c;
-      p.topArc = p.topArc + ((-p.botArc) - p.topArc) * c;
-      p.innerFlick = p.innerFlick * (1 - c);
-      p.outerFlick = p.outerFlick * (1 - c);
-      p.creaseThickness = p.creaseThickness * (1 - c);
-      p.lowerLashThickness = p.lowerLashThickness * (1 - c);
-      p.lashWingLen = p.lashWingLen * (1 - c * 0.7);
-    }
-    if (mirror && params.browAsymEnabled && params.browR) {
-      var br = params.browR;
-      p.browY = br.browY;
-      p.browLength = br.browLength;
-      p.browArch = br.browArch;
-      p.browTilt = br.browTilt;
-      p.browInnerThick = br.browInnerThick;
-      p.browOuterThick = br.browOuterThick;
-      p.browTailLen = br.browTailLen;
-      p.browTailAngle = br.browTailAngle;
-      p.browNotchPos = br.browNotchPos;
-      p.browNotchW = br.browNotchW;
-      p.browNotchSkew = br.browNotchSkew;
-      p.browColor = br.browColor;
-
-      // If notch asym enabled, override notch fields with right-notch controls
-      if (params.browNotchAsym) {
-        p.browNotchW = (br.browNotchW2 !== undefined) ? br.browNotchW2 : br.browNotchW;
-        p.browNotchPos = (br.browNotchPos2 !== undefined) ? br.browNotchPos2 : br.browNotchPos;
-        p.browNotchSkew = (br.browNotchSkew2 !== undefined) ? br.browNotchSkew2 : br.browNotchSkew;
-      }
-    }
-    return p;
-  }
-
-  // ============================================================
   // BEZIER MATH + CANONICAL GEOMETRY INFO
   // ============================================================
   function bezierPoint(p0, p1, p2, p3, t) {
@@ -816,31 +795,24 @@
   }
 
   function getCanonicalGeometryInfo(p) {
-    // Anchor corners (base)
     var A_bot = [ p.innerX, p.innerYBot ];
     var D_bot = [ -p.outerX, p.outerYBot ];
 
-    // Flicks: shift top anchors *along the upward/tangent-ish direction*
-    // so they don't create a sticking-out spike sideways.
-    // We'll use a mild upward shift: mostly vertical plus a bit outward along X.
     var outerFl = Math.max(0, p.outerFlick);
     var innerFl = Math.max(0, p.innerFlick);
 
-    // Outer flick: mostly upward, slightly outward (-X) based on angle
     var outerAng = Math.max(-30, Math.min(60, p.outerFlickAngle || 20)) * Math.PI / 180;
     var D_top = [
       D_bot[0] - Math.sin(outerAng) * outerFl * 0.35,
       p.outerYTop + Math.abs(Math.cos(outerAng)) * outerFl
     ];
 
-    // Inner flick: mostly upward, slightly outward (+X)
     var innerAng = 15 * Math.PI / 180;
     var A_top = [
       A_bot[0] + Math.sin(innerAng) * innerFl * 0.35,
       p.innerYTop + Math.abs(Math.cos(innerAng)) * innerFl
     ];
 
-    // Top bezier: A_top -> D_top
     var tdx = D_top[0] - A_top[0], tdy = D_top[1] - A_top[1];
     var tlen = Math.hypot(tdx, tdy) || 1;
     var ttx = tdx / tlen, tty = tdy / tlen;
@@ -849,7 +821,6 @@
     var iS = Math.max(0.3, p.innerSharp);
     var oS = Math.max(0.3, p.outerSharp);
 
-    // Control points for top curve
     var cpT1 = [
       A_top[0] + ttx * (tlen * 0.35 / iS) + tnx * (p.topArc * iS),
       A_top[1] + tty * (tlen * 0.35 / iS) + tny * (p.topArc * iS)
@@ -859,7 +830,6 @@
       D_top[1] - tty * (tlen * 0.35 / oS) + tny * (p.topArc * oS)
     ];
 
-    // Bottom bezier: D_bot -> A_bot
     var bdx = A_bot[0] - D_bot[0], bdy = A_bot[1] - D_bot[1];
     var blen = Math.hypot(bdx, bdy) || 1;
     var btx = bdx / blen, bty = bdy / blen;
@@ -874,13 +844,10 @@
       A_bot[1] - bty * (blen * 0.35 / iS) + bny * (p.botArc * iS)
     ];
 
-    // Smooth bridges between top and bottom corner points.
-    // We use C1 continuity: tangent at D_top from top curve, tangent at D_bot from bottom curve.
-    // To avoid knots/pinches, limit handle length to <= half bridge distance.
     var uTopD = norm2(D_top[0] - cpT2[0], D_top[1] - cpT2[1]);
     var uBotD = norm2(cpB1[0] - D_bot[0], cpB1[1] - D_bot[1]);
     var distOuter = Math.hypot(D_bot[0] - D_top[0], D_bot[1] - D_top[1]);
-    var Lout = Math.min(distOuter * 0.45, distOuter * 0.5); // avoids overshoot
+    var Lout = Math.min(distOuter * 0.45, distOuter * 0.5);
     var cOuter1 = [ D_top[0] + uTopD[0] * Lout, D_top[1] + uTopD[1] * Lout ];
     var cOuter2 = [ D_bot[0] - uBotD[0] * Lout, D_bot[1] - uBotD[1] * Lout ];
 
@@ -957,6 +924,198 @@
     }
     shape.closePath();
     return new THREE.ShapeGeometry(shape);
+  }
+
+  // ============================================================
+  // AUTO-ADJUST CREASE & BROW ABOVE TOP ARC
+  // ============================================================
+  function getTopLidVisualMaxY(p) {
+    var topCurve = getCanonicalTopCurve(p);
+    var N = 64;
+    var maxY = -Infinity;
+    var lashPeak = Math.max(0.05, Math.min(1, p.lashPeak));
+    for (var i = 0; i <= N; i++) {
+      var t = i / N;
+      var f = lidFrame(t, topCurve);
+      var topEdgeHalf = p.topEdgeThickness * 0.5 * Math.pow(Math.sin(Math.PI * t), 0.35);
+      var lashH = 0;
+      if (p.lashVisible) {
+        if (t <= lashPeak) {
+          var u = t / lashPeak;
+          lashH = p.lashStartThickness + (p.lashThickness - p.lashStartThickness) * Math.pow(u, 2.2);
+        } else {
+          lashH = p.lashThickness;
+        }
+      }
+      var visual = Math.max(topEdgeHalf, lashH);
+      var y = f.y + f.ny * visual;
+      if (y > maxY) maxY = y;
+    }
+    return maxY;
+  }
+
+  function getCreaseAutoOffset(p) {
+    if (!p.creaseVisible || p.creaseThickness < 0.001) return p.creaseOffset;
+    var topCurve = getCanonicalTopCurve(p);
+    var tStart = 0.05;
+    var tEnd = Math.min(0.95, tStart + p.creaseLength);
+    var N = 32;
+    var lashPeak = Math.max(0.05, Math.min(1, p.lashPeak));
+    var maxLocalVisual = 0;
+    for (var i = 0; i <= N; i++) {
+      var u = i / N;
+      var t = tStart + (tEnd - tStart) * u;
+      var f = lidFrame(t, topCurve);
+      var topEdgeHalf = p.topEdgeThickness * 0.5 * Math.pow(Math.sin(Math.PI * t), 0.35);
+      var lashH = 0;
+      if (p.lashVisible) {
+        if (t <= lashPeak) {
+          var uu = t / lashPeak;
+          lashH = p.lashStartThickness + (p.lashThickness - p.lashStartThickness) * Math.pow(uu, 2.2);
+        } else {
+          lashH = p.lashThickness;
+        }
+      }
+      var visual = Math.max(topEdgeHalf, lashH);
+      if (visual > maxLocalVisual) maxLocalVisual = visual;
+    }
+    var gap = 0.015;
+    var required = maxLocalVisual + p.creaseThickness * 0.5 + gap;
+    return Math.max(p.creaseOffset, required);
+  }
+
+  function getBrowAutoY(p) {
+    var lidMax = getTopLidVisualMaxY(p);
+    var creaseMax = -Infinity;
+    if (p.creaseVisible && p.creaseThickness > 0.001) {
+      var effOff = getCreaseAutoOffset(p);
+      var topCurve = getCanonicalTopCurve(p);
+      var tStart = 0.05;
+      var tEnd = Math.min(0.95, tStart + p.creaseLength);
+      var N = 32;
+      var centers = [];
+      for (var i = 0; i <= N; i++) {
+        var u = i / N;
+        var t = tStart + (tEnd - tStart) * u;
+        var f = lidFrame(t, topCurve);
+        centers.push([f.x, f.y + effOff]);
+      }
+      for (var i = 0; i <= N; i++) {
+        var u = i / N;
+        var env = Math.sin(Math.PI * u);
+        var th = p.creaseThickness * env;
+        var a = centers[Math.max(0, i - 1)];
+        var b = centers[Math.min(N, i + 1)];
+        var tx = b[0] - a[0], ty = b[1] - a[1];
+        var l = Math.hypot(tx, ty) || 1;
+        tx /= l; ty /= l;
+        var nx = ty, ny = -tx;
+        if (ny < 0) { nx = -nx; ny = -ny; }
+        var topY = centers[i][1] + ny * th * 0.5;
+        if (topY > creaseMax) creaseMax = topY;
+      }
+    }
+    var obstacle = Math.max(lidMax, creaseMax);
+    var gap = 0.02;
+
+    var len = p.browLength;
+    var x0 = 0.55;
+    var x1 = 0.55 - len;
+    var tailLen = p.browTailLen;
+    var tailAngRad = p.browTailAngle * Math.PI / 180;
+    var thicknessBoost = len < 0.7 ? Math.min(2.5, 0.7 / len) : 1;
+
+    function centerCurve(u) {
+      var x = x0 + (x1 - x0) * u;
+      var arch = p.browArch * Math.sin(Math.PI * u);
+      var tilt = p.browTilt * (u - 0.5);
+      var flick = 0;
+      if (tailLen > 0.001 && u > 0.75) {
+        var t = (u - 0.75) / 0.25;
+        flick = tailLen * Math.sin(Math.PI / 2 * t);
+      }
+      var dx = -flick * Math.cos(tailAngRad);
+      var dy =  flick * Math.sin(tailAngRad);
+      return [x + dx, p.browY + arch + tilt + dy];
+    }
+    function thicknessAt(u) {
+      var envelope = Math.sin(Math.PI * u);
+      var base = p.browInnerThick * (1 - u) + p.browOuterThick * u;
+      return envelope * base * thicknessBoost;
+    }
+    function normalAt(u) {
+      var eps = 0.005;
+      var p1 = centerCurve(Math.max(0, u - eps));
+      var p2 = centerCurve(Math.min(1, u + eps));
+      var tx = p2[0] - p1[0], ty = p2[1] - p1[1];
+      var l = Math.hypot(tx, ty) || 1;
+      tx /= l; ty /= l;
+      var nx = ty, ny = -tx;
+      if (ny < 0) { nx = -nx; ny = -ny; }
+      return [nx, ny];
+    }
+
+    var minY = Infinity;
+    var NB = 40;
+    for (var i = 0; i <= NB; i++) {
+      var u = i / NB;
+      var c = centerCurve(u);
+      var half = thicknessAt(u) * 0.5;
+      var n = normalAt(u);
+      var botY = c[1] - n[1] * half;
+      if (botY < minY) minY = botY;
+    }
+    if (minY < obstacle + gap) {
+      return p.browY + ((obstacle + gap) - minY);
+    }
+    return p.browY;
+  }
+
+  // ============================================================
+  // PER-EYE EFFECTIVE PARAMS
+  // ============================================================
+  function getEyeParams(mirror) {
+    var p = Object.assign({}, params);
+    var c = mirror ? params.eyeCloseR : params.eyeCloseL;
+    c = Math.max(0, Math.min(1, c || 0));
+    if (c > 0) {
+      p.innerYTop = p.innerYTop + (p.innerYBot - p.innerYTop) * c;
+      p.outerYTop = p.outerYTop + (p.outerYBot - p.outerYTop) * c;
+      p.topArc = p.topArc + ((-p.botArc) - p.topArc) * c;
+      p.innerFlick = p.innerFlick * (1 - c);
+      p.outerFlick = p.outerFlick * (1 - c);
+      p.creaseThickness = p.creaseThickness * (1 - c);
+      p.lowerLashThickness = p.lowerLashThickness * (1 - c);
+      p.lashWingLen = p.lashWingLen * (1 - c * 0.7);
+      p.lashThickness = p.lashThickness * (1 - c);
+    }
+    if (mirror && params.browAsymEnabled && params.browR) {
+      var br = params.browR;
+      p.browY = br.browY;
+      p.browLength = br.browLength;
+      p.browArch = br.browArch;
+      p.browTilt = br.browTilt;
+      p.browInnerThick = br.browInnerThick;
+      p.browOuterThick = br.browOuterThick;
+      p.browTailLen = br.browTailLen;
+      p.browTailAngle = br.browTailAngle;
+      p.browNotchPos = br.browNotchPos;
+      p.browNotchW = br.browNotchW;
+      p.browNotchSkew = br.browNotchSkew;
+      p.browColor = br.browColor;
+
+      if (params.browNotchAsym) {
+        p.browNotchW = (br.browNotchW2 !== undefined) ? br.browNotchW2 : br.browNotchW;
+        p.browNotchPos = (br.browNotchPos2 !== undefined) ? br.browNotchPos2 : br.browNotchPos;
+        p.browNotchSkew = (br.browNotchSkew2 !== undefined) ? br.browNotchSkew2 : br.browNotchSkew;
+      }
+    }
+
+    // Auto-adjust crease and brow so they don't intersect top arc / lashes
+    p.creaseOffset = getCreaseAutoOffset(p);
+    p.browY = getBrowAutoY(p);
+
+    return p;
   }
 
   // ============================================================
@@ -1369,11 +1528,22 @@
     var geomSet = buildEyeGeoms(mirror, p);
     var group = new THREE.Group();
 
+    // Bitwise stencil values:
+    // Right eye: eyeBit=1, irisBit=2, combined=3
+    // Left eye:  eyeBit=4, irisBit=8, combined=12
+    var eyeBit = isRight ? 1 : 4;
+    var irisBit = isRight ? 2 : 8;
+    var combinedBit = isRight ? 3 : 12;
+
+    // 1. Eye contour mask (opaque, writes only eyeBit)
     var mask = new THREE.Mesh(geomSet.geo, new THREE.MeshBasicMaterial({
       colorWrite: false, depthWrite: false, depthTest: false,
       side: THREE.DoubleSide,
-      stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc,
-      stencilRef: stencilRef,
+      stencilWrite: true,
+      stencilWriteMask: eyeBit,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilRef: eyeBit,
+      stencilFuncMask: 0xFF,
       stencilZPass: THREE.ReplaceStencilOp,
       stencilFail: THREE.ReplaceStencilOp,
       stencilZFail: THREE.ReplaceStencilOp
@@ -1381,46 +1551,76 @@
     mask.renderOrder = renderBase;
     group.add(mask);
 
+    // 2. Iris invisible mask (opaque, tests eyeBit, writes irisBit)
+    var irisMaskMat = new THREE.MeshBasicMaterial({
+      colorWrite: false, depthWrite: false, depthTest: false,
+      side: THREE.DoubleSide,
+      stencilWrite: true,
+      stencilWriteMask: irisBit,
+      stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: combinedBit,
+      stencilFuncMask: eyeBit,
+      stencilZPass: THREE.ReplaceStencilOp,
+      stencilFail: THREE.KeepStencilOp,
+      stencilZFail: THREE.ReplaceStencilOp
+    });
+    var irisMask = new THREE.Mesh(irisGeo, irisMaskMat);
+    irisMask.renderOrder = renderBase + 1;
+    group.add(irisMask);
+
+    // 3. Visible iris (transparent, tests eyeBit, read-only stencil)
     var irisMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(params.irisColor),
       transparent: true, opacity: 0.9,
       side: THREE.DoubleSide, depthWrite: false, depthTest: false,
-      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc,
-      stencilRef: stencilRef,
+      stencilWrite: true,
+      stencilWriteMask: 0,
+      stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: eyeBit,
+      stencilFuncMask: eyeBit,
       stencilZPass: THREE.KeepStencilOp,
       stencilFail: THREE.KeepStencilOp,
       stencilZFail: THREE.KeepStencilOp
     });
     var iris = new THREE.Mesh(irisGeo, irisMat);
-    iris.renderOrder = renderBase + 1;
+    iris.renderOrder = renderBase + 2;
     group.add(iris);
 
+    // 4. Iris outline (transparent, tests eyeBit, read-only stencil)
     var irisLineMat = new THREE.LineBasicMaterial({
       color: 0xffffff, transparent: true, opacity: 0.9,
       depthWrite: false, depthTest: false,
-      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc,
-      stencilRef: stencilRef,
+      stencilWrite: true,
+      stencilWriteMask: 0,
+      stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: eyeBit,
+      stencilFuncMask: eyeBit,
       stencilZPass: THREE.KeepStencilOp,
       stencilFail: THREE.KeepStencilOp,
       stencilZFail: THREE.KeepStencilOp
     });
     var irisLine = new THREE.LineLoop(irisLineGeo, irisLineMat);
-    irisLine.renderOrder = renderBase + 2;
+    irisLine.renderOrder = renderBase + 3;
     group.add(irisLine);
 
+    // 5. Pupil (transparent, tests eyeBit AND irisBit, read-only stencil)
     var pupilMat = new THREE.MeshBasicMaterial({
       color: 0xffffff, transparent: true, opacity: 1,
       side: THREE.DoubleSide, depthWrite: false, depthTest: false,
-      stencilWrite: true, stencilFunc: THREE.EqualStencilFunc,
-      stencilRef: stencilRef,
+      stencilWrite: true,
+      stencilWriteMask: 0,
+      stencilFunc: THREE.EqualStencilFunc,
+      stencilRef: combinedBit,
+      stencilFuncMask: combinedBit,
       stencilZPass: THREE.KeepStencilOp,
       stencilFail: THREE.KeepStencilOp,
       stencilZFail: THREE.KeepStencilOp
     });
     var pupil = new THREE.Mesh(pupilGeo, pupilMat);
-    pupil.renderOrder = renderBase + 3;
+    pupil.renderOrder = renderBase + 4;
     group.add(pupil);
 
+    // Contour & top edge
     var contour = new THREE.LineSegments(geomSet.contourGeo, new THREE.LineBasicMaterial({
       vertexColors: true, depthWrite: false, depthTest: false
     }));
@@ -1459,10 +1659,12 @@
     group.add(brow);
 
     var eye = {
-      group: group, mask: mask, iris: iris, irisLine: irisLine,
+      group: group, mask: mask, irisMask: irisMask, iris: iris, irisLine: irisLine,
       pupil: pupil, contour: contour, topEdge: topEdge,
       crease: crease, lash: lash, brow: brow,
-      mirror: mirror, isRight: isRight
+      mirror: mirror, isRight: isRight,
+      eyeBit: eyeBit, irisBit: irisBit, combinedBit: combinedBit,
+      renderBase: renderBase
     };
     eyes.push(eye);
     scene.add(group);
@@ -1501,6 +1703,9 @@
       var s = e.mirror ? -1 : 1;
       var ix = s * cx + p.gazeX;
       var iy = cy + p.gazeY;
+
+      e.irisMask.scale.set(p.irisW, p.irisH, 1);
+      e.irisMask.position.set(ix, iy, 0);
 
       e.iris.scale.set(p.irisW, p.irisH, 1);
       e.iris.position.set(ix, iy, 0);
@@ -1544,6 +1749,17 @@
     }
   }
 
+  function applyBrowShapeOnly() {
+    for (var i = 0; i < eyes.length; i++) {
+      var eye = eyes[i];
+      var p = getEyeParams(eye.mirror);
+      eye.brow.geometry.dispose();
+      eye.brow.geometry = buildBrowGeom(eye.mirror, p);
+      eye.brow.visible = params.browVisible;
+      eye.brow.material.color.set(p.browColor);
+    }
+  }
+
   function applyEyeShape() {
     for (var i = 0; i < eyes.length; i++) {
       var eye = eyes[i];
@@ -1562,7 +1778,7 @@
       if (gs.topEdgeGeo) {
         eye.topEdge = new THREE.Mesh(gs.topEdgeGeo, topEdgeMat);
         eye.topEdge.position.z = 0.0025;
-        eye.topEdge.renderOrder = (eye.isRight ? 10 : 20) + 7;
+        eye.topEdge.renderOrder = eye.renderBase + 7;
         eye.group.add(eye.topEdge);
       }
 
@@ -1572,6 +1788,7 @@
       eye.lash.geometry = buildUnifiedLashGeom(eye.mirror, p);
     }
     applyIrisParams();
+    applyBrowShapeOnly();
   }
 
   function applyLashShape() {
@@ -1582,6 +1799,7 @@
       eye.lash.geometry = buildUnifiedLashGeom(eye.mirror, p);
       eye.lash.visible = params.lashVisible;
     }
+    applyBrowShapeOnly();
   }
 
   function applyCreaseShape() {
@@ -1592,16 +1810,11 @@
       eye.crease.geometry = buildCreaseGeom(eye.mirror, p);
       eye.crease.visible = params.creaseVisible;
     }
+    applyBrowShapeOnly();
   }
 
   function applyBrowShape() {
-    for (var i = 0; i < eyes.length; i++) {
-      var eye = eyes[i];
-      var p = getEyeParams(eye.mirror);
-      eye.brow.geometry.dispose();
-      eye.brow.geometry = buildBrowGeom(eye.mirror, p);
-      eye.brow.visible = params.browVisible;
-    }
+    applyBrowShapeOnly();
   }
 
   function applyColors() {
@@ -1629,7 +1842,6 @@
     applyIrisParams();
     applyEyePosition();
     applyEyeShape();
-    applyBrowShape();
     applyColors();
     applyVisibility();
   }
@@ -1935,7 +2147,7 @@
   });
 
   // ============================================================
-  // UI: CHECKBOXES
+  // UI: CHECKBOXES & TOGGLES
   // ============================================================
   document.getElementById('chkEyeContour').addEventListener('change', function(e) {
     equatorLine.visible = e.target.checked;
@@ -1949,11 +2161,13 @@
   document.getElementById('chkLash').addEventListener('change', function(e) {
     params.lashVisible = e.target.checked;
     applyVisibility();
+    applyLashShape();
     saveSettings();
   });
   document.getElementById('chkCrease').addEventListener('change', function(e) {
     params.creaseVisible = e.target.checked;
     applyVisibility();
+    applyCreaseShape();
     saveSettings();
   });
   document.getElementById('chkBrow').addEventListener('change', function(e) {
@@ -1993,7 +2207,6 @@
     document.getElementById('browRightNotchBlock').style.display = e.target.checked ? 'block' : 'none';
     if (!params.browR) params.browR = Object.assign({}, BASE_BROW_DEFAULTS);
     if (e.target.checked) {
-      // копируем текущие параметры надреза левой как стартовые для правой
       params.browR.browNotchW2 = params.browR.browNotchW2 !== undefined ? params.browR.browNotchW2 : params.browNotchW;
       params.browR.browNotchPos2 = params.browR.browNotchPos2 !== undefined ? params.browR.browNotchPos2 : params.browNotchPos;
       params.browR.browNotchSkew2 = params.browR.browNotchSkew2 !== undefined ? params.browR.browNotchSkew2 : params.browNotchSkew;
@@ -2096,7 +2309,7 @@
   });
 
   // ============================================================
-  // RIGHT BROW UI (ASYMMETRIC)
+  // RIGHT BROW UI
   // ============================================================
   var rightBrowConfigs = [
     ['sBrowRY',         'vBrowRY',         'browY',          2, ''],
@@ -2205,75 +2418,9 @@
   });
 
   // ============================================================
-  // BUILT-IN PRESETS (только для внутреннего использования, кнопок в UI нет)
+  // PRESET BUTTONS SYNC
   // ============================================================
-  var PRESET_TAREME = {
-    innerX: 0.48, outerX: 0.48,
-    innerYTop: 0.08, innerYBot: 0.02,
-    outerYTop: -0.06, outerYBot: -0.16,
-    innerSharp: 0.8, outerSharp: 0.8,
-    innerFlick: 0, outerFlick: 0, outerFlickAngle: 20,
-    topArc: 0.38, botArc: 0.44,
-    lashWingAngle: -15, lashWingLen: 0.12, lashPeak: 0.70,
-    lashThickness: 0.075, lashStartThickness: 0.004,
-    lowerLashThickness: 0.050,
-    creaseOffset: 0.100, creaseLength: 0.45, creaseThickness: 0.020,
-    browTilt: -0.06, browArch: 0.10, browY: 0.56, browLength: 1.20,
-    browInnerThick: 0.10, browOuterThick: 0.01, browTailLen: 0, browTailAngle: 25,
-    browNotchW: 0,
-    irisW: 0.27, irisH: 0.42, pupilW: 0.09, pupilH: 0.14,
-    pupilExp: 2.0,
-    gazeX: 0, gazeY: -0.02,
-    eyeCloseL: 0, eyeCloseR: 0,
-    browAsymEnabled: false
-  };
-
-  var PRESET_TSURIME = {
-    innerX: 0.52, outerX: 0.52,
-    innerYTop: -0.04, innerYBot: -0.10,
-    outerYTop: 0.16, outerYBot: 0.04,
-    innerSharp: 1.2, outerSharp: 1.3,
-    innerFlick: 0, outerFlick: 0.08, outerFlickAngle: 30,
-    topArc: 0.22, botArc: 0.26,
-    lashWingAngle: 35, lashWingLen: 0.20, lashPeak: 0.90,
-    lashThickness: 0.095, lashStartThickness: 0.004,
-    lowerLashThickness: 0.030,
-    creaseOffset: 0.060, creaseLength: 0.55, creaseThickness: 0.020,
-    browTilt: 0.08, browArch: 0.04, browY: 0.50, browLength: 1.30,
-    browInnerThick: 0.12, browOuterThick: 0.02, browTailLen: 0.15, browTailAngle: 30,
-    browNotchW: 0,
-    irisW: 0.23, irisH: 0.34, pupilW: 0.08, pupilH: 0.12,
-    pupilExp: 2.0,
-    gazeX: 0, gazeY: 0,
-    eyeCloseL: 0, eyeCloseR: 0,
-    browAsymEnabled: false
-  };
-
-  var PRESET_SHARP = {
-    innerX: 0.62, outerX: 0.58,
-    innerYTop: -0.14, innerYBot: -0.14,
-    outerYTop: 0.26, outerYBot: 0.10,
-    innerSharp: 1.4, outerSharp: 1.5,
-    innerFlick: 0, outerFlick: 0.04, outerFlickAngle: 25,
-    topArc: 0.0, botArc: 0.42,
-    topEdgeThickness: 0.022,
-    colorSplit: 0.20,
-    lashWingAngle: 10, lashWingLen: 0.05, lashPeak: 0.80,
-    lashThickness: 0.06, lashStartThickness: 0.004,
-    lowerLashThickness: 0.015,
-    creaseOffset: 0.09, creaseLength: 0.35, creaseThickness: 0.014,
-    browTilt: 0.06, browArch: 0.03, browY: 0.50, browLength: 1.25,
-    browInnerThick: 0.08, browOuterThick: 0.01, browTailLen: 0, browTailAngle: 25,
-    browNotchW: 0,
-    irisW: 0.26, irisH: 0.46, pupilW: 0.075, pupilH: 0.15,
-    pupilExp: 2.0,
-    gazeX: 0, gazeY: 0.05,
-    eyeCloseL: 0, eyeCloseR: 0,
-    browAsymEnabled: false
-  };
-
   function updatePresetButtons() {
-    // Кнопок встроенных пресетов больше нет; только синхронизируем select
     if (activePreset && activePreset.indexOf('user:') === 0) {
       var id = activePreset.slice(5);
       if (userPresets.some(function(x){ return x.id === id; })) {
@@ -2284,15 +2431,6 @@
     } else {
       presetListEl.value = '';
     }
-  }
-
-  function applyPreset(presetObj, name) {
-    Object.assign(params, presetObj);
-    activePreset = name;
-    syncUI();
-    applyAll();
-    updatePresetButtons();
-    saveSettings();
   }
 
   // ============================================================
@@ -2358,6 +2496,15 @@
   updatePresetButtons();
   applyUnderlayTransform();
   updateUnderlayVisibility();
+
+  // Restore saved underlay image if present
+  try {
+    var savedUnderlayImg = localStorage.getItem(UNDERLAY_IMG_KEY);
+    var savedUnderlayName = localStorage.getItem(UNDERLAY_NAME_KEY) || 'underlay.png';
+    if (savedUnderlayImg) {
+      loadUnderlayFromDataUrl(savedUnderlayImg, savedUnderlayName, false);
+    }
+  } catch (e) {}
 
   function onResize() {
     var w = sceneEl.clientWidth, h = sceneEl.clientHeight;
