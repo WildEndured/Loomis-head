@@ -231,30 +231,10 @@
     <div class="section-body">
       <div class="sub-title">Уголки</div>
       <div class="sliders">
-        <div class="slider-row">
-          <label>Внутренний уголок</label>
-          <select id="innerCornerMode">
-            <option value="sharp">sharp (одна точка)</option>
-            <option value="vertical">vertical (прямой стык)</option>
-            <option value="round">round (скруглённый стык)</option>
-          </select>
-        </div>
-        <div class="slider-row">
-          <label>Внешний уголок</label>
-          <select id="outerCornerMode">
-            <option value="vertical">vertical (прямой стык)</option>
-            <option value="sharp">sharp (одна точка)</option>
-            <option value="round">round (скруглённый стык)</option>
-          </select>
-        </div>
         <div class="slider-row"><label>Внутренний X</label><input type="range" id="sInnerX" min="0.2" max="0.8" step="0.01" value="0.50"><span class="val" id="vInnerX">0.50</span></div>
         <div class="slider-row"><label>Внешний X</label><input type="range" id="sOuterX" min="0.2" max="0.8" step="0.01" value="0.50"><span class="val" id="vOuterX">0.50</span></div>
-        <div class="slider-row"><label>Внутр. Y верх</label><input type="range" id="sInnerYTop" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vInnerYTop">0.000</span></div>
-        <div class="slider-row"><label>Внутр. Y низ</label><input type="range" id="sInnerYBot" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vInnerYBot">0.000</span></div>
-        <div class="slider-row"><label>Внешн. Y верх</label><input type="range" id="sOuterYTop" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vOuterYTop">0.000</span></div>
-        <div class="slider-row"><label>Внешн. Y низ</label><input type="range" id="sOuterYBot" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vOuterYBot">0.000</span></div>
-        <div class="slider-row"><label>Хвостик внутр.</label><input type="range" id="sInnerFlick" min="0" max="0.2" step="0.005" value="0"><span class="val" id="vInnerFlick">0.000</span></div>
-        <div class="slider-row"><label>Хвостик внешн.</label><input type="range" id="sOuterFlick" min="0" max="0.3" step="0.005" value="0"><span class="val" id="vOuterFlick">0.000</span></div>
+        <div class="slider-row"><label>Внутренний Y</label><input type="range" id="sInnerY" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vInnerY">0.000</span></div>
+        <div class="slider-row"><label>Внешний Y</label><input type="range" id="sOuterY" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vOuterY">0.000</span></div>
       </div>
 
       <div class="sub-title">Верхняя дуга (3 точки, квадратичная Безье)</div>
@@ -269,6 +249,8 @@
         <div class="slider-row"><label>Кривизна у внутр.</label><input type="range" id="sBotArcIn" min="-0.2" max="0.8" step="0.01" value="0.35"><span class="val" id="vBotArcIn">0.35</span></div>
         <div class="slider-row"><label>Кривизна у внешн.</label><input type="range" id="sBotArcOut" min="-0.2" max="0.8" step="0.01" value="0.35"><span class="val" id="vBotArcOut">0.35</span></div>
         <div class="slider-row"><label>Доп. провал низа</label><input type="range" id="sBotDepth" min="-0.3" max="0.6" step="0.01" value="0"><span class="val" id="vBotDepth">0.00</span></div>
+        <div class="slider-row"><label>Пром. точка 1 — X</label><input type="range" id="sBotCtrlX1" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vBotCtrlX1">0.000</span></div>
+        <div class="slider-row"><label>Пром. точка 2 — X</label><input type="range" id="sBotCtrlX2" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vBotCtrlX2">0.000</span></div>
       </div>
 
       <div class="sub-title">Масштаб и поворот контура</div>
@@ -484,7 +466,6 @@
         'scale(' + scale + ') rotate(' + (-rotDeg) + 'deg)';
     }
   }
-
   function updateUnderlayVisibility() {
     var show = hasUnderlay && underlayParams.visible;
     if (underlayParams.mode === 'ribbon') {
@@ -495,7 +476,6 @@
       bgImg.style.display = show ? 'block' : 'none';
     }
   }
-
   function clearUnderlay() {
     hasUnderlay = false;
     if (underlayTex) { underlayTex.dispose(); underlayTex = null; }
@@ -511,7 +491,6 @@
     } catch (e) {}
     saveSettings();
   }
-
   function loadUnderlayFromDataUrl(dataUrl, name, persist) {
     var img = new Image();
     img.onload = function() {
@@ -548,7 +527,6 @@
     };
     img.src = dataUrl;
   }
-
   function loadUnderlayFromFile(file) {
     if (!file) return;
     underlayInfo.textContent = 'Загрузка...';
@@ -577,7 +555,6 @@
     updateUnderlayVisibility();
     saveSettings();
   });
-
   function bindUnderlaySlider(id, valId, key, dec, suffix) {
     var el = document.getElementById(id);
     var valEl = document.getElementById(valId);
@@ -626,15 +603,12 @@
     gazeX: 0, gazeY: 0,
     eyePhi: 12, eyeHeight: 0, eyeRoll: 0,
     eyeCloseL: 0, eyeCloseR: 0, closeLinked: true,
-    innerCornerMode: 'sharp', outerCornerMode: 'vertical',
     innerX: 0.50, outerX: 0.50,
-    innerYTop: 0, innerYBot: 0, outerYTop: 0, outerYBot: 0,
-    innerFlick: 0, outerFlick: 0,
+    innerYTop: 0, outerYTop: 0,
     shapeScale: 1.0, shapeRoll: 0,
-    // top = quadratic bezier: A_top -> C_top -> D_top
     topArcInner: 0.35, topArcOuter: 0.35, topMidT: 0.5,
-    // bottom = cubic bezier: D_bot -> cp1 -> cp2 -> A_bot
     botArcInner: 0.35, botArcOuter: 0.35, botMidDepth: 0,
+    botCtrlX1: 0, botCtrlX2: 0,
     topEdgeThickness: 0.015,
     colorSplit: 0.16, colorSplitBot: 0.16,
     topEdgeColor: '#ffffff', botEdgeColor: '#00ff88', sideEdgeColor: '#4a9eff',
@@ -672,10 +646,12 @@
   function makeParamsFrom(saved) {
     var base = cloneParams(DEFAULT_PARAMS);
     if (!saved) return base;
+    var allowed = Object.keys(DEFAULT_PARAMS);
     for (var k in saved) {
       if (!saved.hasOwnProperty(k)) continue;
+      if (allowed.indexOf(k) === -1) continue;
       if (k === 'browR' && saved.browR) base.browR = Object.assign({}, base.browR, saved.browR);
-      else if (k !== 'browR') base[k] = saved[k];
+      else base[k] = saved[k];
     }
     return base;
   }
@@ -683,11 +659,11 @@
   var params = cloneParams(DEFAULT_PARAMS);
 
   var SHAPE_KEYS = {
-    innerX: true, outerX: true, innerYTop: true, innerYBot: true, outerYTop: true, outerYBot: true,
-    innerFlick: true, outerFlick: true,
+    innerX: true, outerX: true, innerYTop: true, outerYTop: true,
     shapeScale: true, shapeRoll: true,
     topArcInner: true, topArcOuter: true, topMidT: true,
     botArcInner: true, botArcOuter: true, botMidDepth: true,
+    botCtrlX1: true, botCtrlX2: true,
     topEdgeThickness: true, colorSplit: true, colorSplitBot: true,
     lashThickness: true, lashStartThickness: true, lashPeak: true,
     lashWingLen: true, lashWingAngle: true, lowerLashThickness: true,
@@ -697,8 +673,7 @@
     browNotchPos: true, browNotchW: true, browNotchSkew: true,
     irisW: true, irisH: true, pupilW: true, pupilH: true, pupilExp: true,
     irisAnchor: true, irisOffsetX: true, irisOffsetY: true,
-    gazeX: true, gazeY: true, eyeRoll: true, eyeCloseL: true, eyeCloseR: true,
-    innerCornerMode: true, outerCornerMode: true
+    gazeX: true, gazeY: true, eyeRoll: true, eyeCloseL: true, eyeCloseR: true
   };
 
   var activePreset = null;
@@ -744,59 +719,49 @@
 
   // ============================================================
   // CANONICAL GEOMETRY INFO
-  // Top: quadratic A_top -> C_top -> D_top
-  // Bottom: cubic D_bot -> cp1 -> cp2 -> A_bot
-  // Corners connect by straight segment (sharp/vertical) or smooth fillet (round)
+  // A = [innerX, innerYTop]   (single corner point, top=bottom)
+  // D = [-outerX, outerYTop]  (single corner point, top=bottom)
+  // Top: quadratic A -> C_top -> D
+  // Bottom: cubic D -> cpB1 -> cpB2 -> A
   // ============================================================
   function getCanonicalGeometryInfo(p) {
-    var innerY_top = p.innerYTop, innerY_bot = p.innerYBot;
-    var outerY_top = p.outerYTop, outerY_bot = p.outerYBot;
+    var A = [ p.innerX, p.innerYTop ];
+    var D = [ -p.outerX, p.outerYTop ];
 
-    if (p.innerCornerMode === 'sharp') innerY_bot = p.innerYTop;
-    if (p.outerCornerMode === 'sharp') outerY_bot = p.outerYTop;
-
-    var A_bot = [ p.innerX, innerY_bot ];
-    var D_bot = [ -p.outerX, outerY_bot ];
-
-    var A_top = [ p.innerX, innerY_top + Math.max(0, p.innerFlick) ];
-    var D_top = [ -p.outerX, outerY_top + Math.max(0, p.outerFlick) ];
-
-    // --- Top quadratic C point ---
-    var dxT = D_top[0] - A_top[0], dyT = D_top[1] - A_top[1];
+    // --- Top quadratic C ---
+    var dxT = D[0] - A[0], dyT = D[1] - A[1];
     var LT = Math.hypot(dxT, dyT) || 1;
     var Tx = dxT / LT, Ty = dyT / LT;
-    // Normal pointing "up" relative to A->D direction
     var NxT = Ty, NyT = -Tx;
     if (NyT < 0) { NxT = -NxT; NyT = -NyT; }
     var arcT = (p.topArcInner + p.topArcOuter) * 0.5;
+    var arcSkew = (p.topArcInner - p.topArcOuter) * 0.25;
     var C_top = [
-      A_top[0] + dxT * p.topMidT + NxT * (arcT + (p.topArcInner - p.topArcOuter) * 0.25),
-      A_top[1] + dyT * p.topMidT + NyT * (arcT + (p.topArcInner - p.topArcOuter) * 0.25)
+      A[0] + dxT * p.topMidT + NxT * (arcT + arcSkew),
+      A[1] + dyT * p.topMidT + NyT * (arcT + arcSkew)
     ];
 
     // --- Bottom cubic control points ---
-    var dxB = A_bot[0] - D_bot[0], dyB = A_bot[1] - D_bot[1];
+    var dxB = A[0] - D[0], dyB = A[1] - D[1];
     var LB = Math.hypot(dxB, dyB) || 1;
     var Tbx = dxB / LB, Tby = dyB / LB;
-    // Normal pointing "down" relative to D->A direction
     var Nbx = Tby, Nby = -Tbx;
     if (Nby > 0) { Nbx = -Nbx; Nby = -Nby; }
-
     var bIn = p.botArcInner, bOut = p.botArcOuter, dMid = p.botMidDepth;
     var cpB1 = [
-      D_bot[0] + Tbx * (LB * 0.35) + Nbx * (bOut + dMid),
-      D_bot[1] + Tby * (LB * 0.35) + Nby * (bOut + dMid)
+      D[0] + Tbx * (LB * 0.35) + Nbx * (bOut + dMid) + p.botCtrlX1,
+      D[1] + Tby * (LB * 0.35) + Nby * (bOut + dMid)
     ];
     var cpB2 = [
-      A_bot[0] - Tbx * (LB * 0.35) + Nbx * (bIn + dMid),
-      A_bot[1] - Tby * (LB * 0.35) + Nby * (bIn + dMid)
+      A[0] - Tbx * (LB * 0.35) + Nbx * (bIn + dMid) + p.botCtrlX2,
+      A[1] - Tby * (LB * 0.35) + Nby * (bIn + dMid)
     ];
 
-    // Scale & roll around contour center
+    // --- Scale & roll ---
     var scale = p.shapeScale;
     var rollRad = p.shapeRoll * Math.PI / 180;
     var cx0 = (p.innerX - p.outerX) / 2;
-    var cy0 = (p.innerYTop + p.innerYBot + p.outerYTop + p.outerYBot) / 4;
+    var cy0 = (p.innerYTop + p.outerYTop) / 2;
     var cosR = Math.cos(rollRad), sinR = Math.sin(rollRad);
 
     function xf(pt) {
@@ -806,15 +771,14 @@
     }
 
     return {
-      A_top: xf(A_top), A_bot: xf(A_bot),
-      D_top: xf(D_top), D_bot: xf(D_bot),
+      A_top: xf(A), A_bot: xf(A),
+      D_top: xf(D), D_bot: xf(D),
       C_top: xf(C_top),
       cpB1: xf(cpB1), cpB2: xf(cpB2),
       scale: scale
     };
   }
 
-  // Curve evaluators
   function getCanonicalTopCurve(p) {
     var info = getCanonicalGeometryInfo(p);
     return {
@@ -1006,19 +970,17 @@
     var c = mirror ? params.eyeCloseR : params.eyeCloseL;
     c = Math.max(0, Math.min(1, c || 0));
     if (c > 0) {
-      p.innerYTop = p.innerYTop + (p.innerYBot - p.innerYTop) * c;
-      p.outerYTop = p.outerYTop + (p.outerYBot - p.outerYTop) * c;
-      p.topArcInner = p.topArcInner * (1 - c);
-      p.topArcOuter = p.topArcOuter * (1 - c);
-      p.botArcInner = p.botArcInner * (1 - c * 0.3);
-      p.botArcOuter = p.botArcOuter * (1 - c * 0.3);
-      p.botMidDepth = p.botMidDepth * (1 - c);
-      p.innerFlick = p.innerFlick * (1 - c);
-      p.outerFlick = p.outerFlick * (1 - c);
-      p.creaseThickness = p.creaseThickness * (1 - c);
-      p.lowerLashThickness = p.lowerLashThickness * (1 - c);
-      p.lashWingLen = p.lashWingLen * (1 - c * 0.7);
-      p.lashThickness = p.lashThickness * (1 - c);
+      p.topArcInner *= (1 - c);
+      p.topArcOuter *= (1 - c);
+      p.botArcInner *= (1 - c);
+      p.botArcOuter *= (1 - c);
+      p.botMidDepth *= (1 - c);
+      p.botCtrlX1 *= (1 - c);
+      p.botCtrlX2 *= (1 - c);
+      p.creaseThickness *= (1 - c);
+      p.lowerLashThickness *= (1 - c);
+      p.lashWingLen *= (1 - c * 0.7);
+      p.lashThickness *= (1 - c);
     }
     if (mirror && params.browAsymEnabled && params.browR) {
       var br = params.browR;
@@ -1107,7 +1069,6 @@
     for (var i = 0; i < topInner.length; i++) poly.push(topInner[i]);
     return cleanPoly(poly);
   }
-
   function buildUnifiedLashGeom(mirror, p) {
     var sign = mirror ? -1 : 1;
     return createShapeGeo(buildUnifiedLashPoly(p), sign);
@@ -1287,15 +1248,11 @@
       sign * info.C_top[0], info.C_top[1],
       sign * info.D_top[0], info.D_top[1]
     );
-    // outer corner: straight from D_top to D_bot (or sharp if same)
-    shape.lineTo(sign * info.D_bot[0], info.D_bot[1]);
     shape.bezierCurveTo(
       sign * info.cpB1[0], info.cpB1[1],
       sign * info.cpB2[0], info.cpB2[1],
       sign * info.A_bot[0], info.A_bot[1]
     );
-    // inner corner: straight from A_bot to A_top
-    shape.lineTo(sign * info.A_top[0], info.A_top[1]);
     shape.closePath();
     var geo = new THREE.ShapeGeometry(shape, 48);
 
@@ -1337,21 +1294,10 @@
       pushSeg(botSamples[i], botSamples[i + 1], color);
     }
 
-    // Corner segments (straight D_top-D_bot, A_bot-A_top)
-    if (Math.hypot(info.D_top[0] - info.D_bot[0], info.D_top[1] - info.D_bot[1]) > 0.0002) {
-      pushSeg(new THREE.Vector2(info.D_top[0], info.D_top[1]),
-              new THREE.Vector2(info.D_bot[0], info.D_bot[1]), cSide);
-    }
-    if (Math.hypot(info.A_top[0] - info.A_bot[0], info.A_top[1] - info.A_bot[1]) > 0.0002) {
-      pushSeg(new THREE.Vector2(info.A_bot[0], info.A_bot[1]),
-              new THREE.Vector2(info.A_top[0], info.A_top[1]), cSide);
-    }
-
     var contourGeo = new THREE.BufferGeometry();
     contourGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     contourGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
 
-    // Thick top edge
     var topEdgeGeo = null;
     var thTop = params.topEdgeThickness;
     if (thTop > 0.0021) {
@@ -1939,28 +1885,6 @@
     }
     applyBrowShape(); clearActivePreset(); saveSettings();
   });
-
-  // ============================================================
-  // CORNER MODES
-  // ============================================================
-  document.getElementById('innerCornerMode').addEventListener('change', function(e) {
-    params.innerCornerMode = e.target.value;
-    if (params.innerCornerMode === 'sharp') {
-      params.innerYBot = params.innerYTop;
-      document.getElementById('sInnerYBot').value = params.innerYBot;
-      document.getElementById('vInnerYBot').textContent = params.innerYBot.toFixed(3);
-    }
-    applyEyeShape(); clearActivePreset(); saveSettings();
-  });
-  document.getElementById('outerCornerMode').addEventListener('change', function(e) {
-    params.outerCornerMode = e.target.value;
-    if (params.outerCornerMode === 'sharp') {
-      params.outerYBot = params.outerYTop;
-      document.getElementById('sOuterYBot').value = params.outerYBot;
-      document.getElementById('vOuterYBot').textContent = params.outerYBot.toFixed(3);
-    }
-    applyEyeShape(); clearActivePreset(); saveSettings();
-  });
   document.getElementById('irisAnchor').addEventListener('change', function(e) {
     params.irisAnchor = e.target.value;
     applyIrisParams(); clearActivePreset(); saveSettings();
@@ -1986,18 +1910,16 @@
     ['sEyeCloseR',    'vEyeCloseR',    'eyeCloseR',         2, '',  applyEyeShape],
     ['sInnerX',       'vInnerX',       'innerX',            2, '',  applyEyeShape],
     ['sOuterX',       'vOuterX',       'outerX',            2, '',  applyEyeShape],
-    ['sInnerYTop',    'vInnerYTop',    'innerYTop',         3, '',  applyEyeShape],
-    ['sInnerYBot',    'vInnerYBot',    'innerYBot',         3, '',  applyEyeShape],
-    ['sOuterYTop',    'vOuterYTop',    'outerYTop',         3, '',  applyEyeShape],
-    ['sOuterYBot',    'vOuterYBot',    'outerYBot',         3, '',  applyEyeShape],
-    ['sInnerFlick',   'vInnerFlick',   'innerFlick',        3, '',  applyEyeShape],
-    ['sOuterFlick',   'vOuterFlick',   'outerFlick',        3, '',  applyEyeShape],
+    ['sInnerY',       'vInnerY',       'innerYTop',         3, '',  applyEyeShape],
+    ['sOuterY',       'vOuterY',       'outerYTop',         3, '',  applyEyeShape],
     ['sTopArcIn',     'vTopArcIn',     'topArcInner',       2, '',  applyEyeShape],
     ['sTopArcOut',    'vTopArcOut',    'topArcOuter',       2, '',  applyEyeShape],
     ['sTopMidT',      'vTopMidT',      'topMidT',           2, '',  applyEyeShape],
     ['sBotArcIn',     'vBotArcIn',     'botArcInner',       2, '',  applyEyeShape],
     ['sBotArcOut',    'vBotArcOut',    'botArcOuter',       2, '',  applyEyeShape],
     ['sBotDepth',     'vBotDepth',     'botMidDepth',       2, '',  applyEyeShape],
+    ['sBotCtrlX1',    'vBotCtrlX1',    'botCtrlX1',         3, '',  applyEyeShape],
+    ['sBotCtrlX2',    'vBotCtrlX2',    'botCtrlX2',         3, '',  applyEyeShape],
     ['sShapeScale',   'vShapeScale',   'shapeScale',        2, '',  applyEyeShape],
     ['sShapeRoll',    'vShapeRoll',    'shapeRoll',         0, '°', applyEyeShape],
     ['sTopEdgeThick', 'vTopEdgeThick', 'topEdgeThickness',  3, '',  applyEyeShape],
@@ -2033,24 +1955,6 @@
       var v = parseFloat(slider.value);
       params[key] = v;
       valueEl.textContent = v.toFixed(dec) + suffix;
-
-      if (key === 'innerYTop' && params.innerCornerMode === 'sharp') {
-        params.innerYBot = v;
-        document.getElementById('sInnerYBot').value = v;
-        document.getElementById('vInnerYBot').textContent = v.toFixed(3);
-      } else if (key === 'innerYBot' && params.innerCornerMode === 'sharp') {
-        params.innerYTop = v;
-        document.getElementById('sInnerYTop').value = v;
-        document.getElementById('vInnerYTop').textContent = v.toFixed(3);
-      } else if (key === 'outerYTop' && params.outerCornerMode === 'sharp') {
-        params.outerYBot = v;
-        document.getElementById('sOuterYBot').value = v;
-        document.getElementById('vOuterYBot').textContent = v.toFixed(3);
-      } else if (key === 'outerYBot' && params.outerCornerMode === 'sharp') {
-        params.outerYTop = v;
-        document.getElementById('sOuterYTop').value = v;
-        document.getElementById('vOuterYTop').textContent = v.toFixed(3);
-      }
 
       if (key === 'eyeCloseL' && params.closeLinked) {
         params.eyeCloseR = v;
@@ -2201,8 +2105,6 @@
     document.getElementById('browRightBlock').style.display = params.browAsymEnabled ? 'block' : 'none';
     document.getElementById('chkBrowNotchAsym').checked = !!params.browNotchAsym;
     document.getElementById('browRightNotchBlock').style.display = params.browNotchAsym ? 'block' : 'none';
-    document.getElementById('innerCornerMode').value = params.innerCornerMode;
-    document.getElementById('outerCornerMode').value = params.outerCornerMode;
     document.getElementById('irisAnchor').value = params.irisAnchor;
     syncRightBrowUI();
 
