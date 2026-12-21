@@ -240,11 +240,11 @@
         <div class="slider-row"><label>Внешний Y</label><input type="range" id="sOuterY" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vOuterY">0.000</span></div>
       </div>
 
-      <div class="sub-title">Верхняя дуга (3 точки, квадратичная Безье)</div>
+      <div class="sub-title">Верхняя дуга (4 точки, кубическая Безье)</div>
       <div class="sliders">
         <div class="slider-row"><label>Подъём у внутр.</label><input type="range" id="sTopArcIn" min="-0.5" max="1.5" step="0.01" value="0.35"><span class="val" id="vTopArcIn">0.35</span></div>
-        <div class="slider-row"><label>Подъём у внешн.</label><input type="range" id="sTopArcOut" min="-0.5" max="1.5" step="0.01" value="0.35"><span class="val" id="vTopArcOut">0.35</span></div>
-        <div class="slider-row"><label>Пик по X (0..1)</label><input type="range" id="sTopMidT" min="0.1" max="0.9" step="0.02" value="0.50"><span class="val" id="vTopMidT">0.50</span></div>
+        <div class="slider-row"><label>Пром. точка 1 — X</label><input type="range" id="sTopCtrlX1" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vTopCtrlX1">0.000</span></div>
+        <div class="slider-row"><label>Пром. точка 2 — X</label><input type="range" id="sTopCtrlX2" min="-0.5" max="0.5" step="0.005" value="0"><span class="val" id="vTopCtrlX2">0.000</span></div>
       </div>
 
       <div class="sub-title">Нижняя дуга (4 точки, кубическая Безье)</div>
@@ -609,7 +609,10 @@
     innerX: 0.50, outerX: 0.50,
     innerYTop: 0, outerYTop: 0,
     shapeScale: 1.0, shapeRoll: 0,
-    topArcInner: 0.35, topArcOuter: 0.35, topMidT: 0.5,
+    // Top arc (cubic): A -> cpT1 -> cpT2 -> D. Vertical offset uses topArcInner for both.
+    // X offsets topCtrlX1/topCtrlX2 shift control points horizontally.
+    topArcInner: 0.35, topCtrlX1: 0, topCtrlX2: 0,
+    // Bottom arc (cubic): D -> cpB1 -> cpB2 -> A
     botArcInner: 0.35, botArcOuter: 0.35, botMidDepth: 0,
     botCtrlX1: 0, botCtrlX2: 0,
     topEdgeThickness: 0.015,
@@ -664,7 +667,7 @@
   var SHAPE_KEYS = {
     innerX: true, outerX: true, innerYTop: true, outerYTop: true,
     shapeScale: true, shapeRoll: true,
-    topArcInner: true, topArcOuter: true, topMidT: true,
+    topArcInner: true, topCtrlX1: true, topCtrlX2: true,
     botArcInner: true, botArcOuter: true, botMidDepth: true,
     botCtrlX1: true, botCtrlX2: true,
     topEdgeThickness: true, colorSplit: true, colorSplitBot: true,
@@ -704,13 +707,6 @@
   // ============================================================
   // BEZIER MATH
   // ============================================================
-  function quadPoint(p0, p1, p2, t) {
-    var u = 1 - t;
-    return [
-      u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
-      u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]
-    ];
-  }
   function cubicPoint(p0, p1, p2, p3, t) {
     var u = 1 - t;
     var uu = u * u, tt = t * t, uuu = uu * u, ttt = tt * t;
@@ -722,23 +718,30 @@
 
   // ============================================================
   // CANONICAL GEOMETRY INFO
+  // Top: cubic Bezier A -> cpT1 -> cpT2 -> D (4 points)
+  // Bottom: cubic Bezier D -> cpB1 -> cpB2 -> A (4 points)
   // ============================================================
   function getCanonicalGeometryInfo(p) {
     var A = [ p.innerX, p.innerYTop ];
     var D = [ -p.outerX, p.outerYTop ];
 
+    // --- Top cubic control points ---
     var dxT = D[0] - A[0], dyT = D[1] - A[1];
     var LT = Math.hypot(dxT, dyT) || 1;
     var Tx = dxT / LT, Ty = dyT / LT;
     var NxT = Ty, NyT = -Tx;
     if (NyT < 0) { NxT = -NxT; NyT = -NyT; }
-    var arcT = (p.topArcInner + p.topArcOuter) * 0.5;
-    var arcSkew = (p.topArcInner - p.topArcOuter) * 0.25;
-    var C_top = [
-      A[0] + dxT * p.topMidT + NxT * (arcT + arcSkew),
-      A[1] + dyT * p.topMidT + NyT * (arcT + arcSkew)
+
+    var cpT1 = [
+      A[0] + Tx * (LT * 0.35) + NxT * p.topArcInner + p.topCtrlX1,
+      A[1] + Ty * (LT * 0.35) + NyT * p.topArcInner
+    ];
+    var cpT2 = [
+      D[0] - Tx * (LT * 0.35) + NxT * p.topArcInner + p.topCtrlX2,
+      D[1] - Ty * (LT * 0.35) + NyT * p.topArcInner
     ];
 
+    // --- Bottom cubic control points ---
     var dxB = A[0] - D[0], dyB = A[1] - D[1];
     var LB = Math.hypot(dxB, dyB) || 1;
     var Tbx = dxB / LB, Tby = dyB / LB;
@@ -769,7 +772,7 @@
     return {
       A_top: xf(A), A_bot: xf(A),
       D_top: xf(D), D_bot: xf(D),
-      C_top: xf(C_top),
+      cpT1: xf(cpT1), cpT2: xf(cpT2),
       cpB1: xf(cpB1), cpB2: xf(cpB2),
       scale: scale
     };
@@ -780,7 +783,7 @@
     return {
       getPoint: function(t) {
         t = Math.max(0, Math.min(1, t));
-        var pt = quadPoint(info.A_top, info.C_top, info.D_top, t);
+        var pt = cubicPoint(info.A_top, info.cpT1, info.cpT2, info.D_top, t);
         return new THREE.Vector2(pt[0], pt[1]);
       }
     };
@@ -967,7 +970,8 @@
     c = Math.max(0, Math.min(1, c || 0));
     if (c > 0) {
       p.topArcInner *= (1 - c);
-      p.topArcOuter *= (1 - c);
+      p.topCtrlX1 *= (1 - c);
+      p.topCtrlX2 *= (1 - c);
       p.botArcInner *= (1 - c);
       p.botArcOuter *= (1 - c);
       p.botMidDepth *= (1 - c);
@@ -1239,8 +1243,9 @@
 
     var shape = new THREE.Shape();
     shape.moveTo(sign * info.A_top[0], info.A_top[1]);
-    shape.quadraticCurveTo(
-      sign * info.C_top[0], info.C_top[1],
+    shape.bezierCurveTo(
+      sign * info.cpT1[0], info.cpT1[1],
+      sign * info.cpT2[0], info.cpT2[1],
       sign * info.D_top[0], info.D_top[1]
     );
     shape.bezierCurveTo(
@@ -1908,8 +1913,8 @@
     ['sInnerY',       'vInnerY',       'innerYTop',         3, '',  applyEyeShape],
     ['sOuterY',       'vOuterY',       'outerYTop',         3, '',  applyEyeShape],
     ['sTopArcIn',     'vTopArcIn',     'topArcInner',       2, '',  applyEyeShape],
-    ['sTopArcOut',    'vTopArcOut',    'topArcOuter',       2, '',  applyEyeShape],
-    ['sTopMidT',      'vTopMidT',      'topMidT',           2, '',  applyEyeShape],
+    ['sTopCtrlX1',    'vTopCtrlX1',    'topCtrlX1',         3, '',  applyEyeShape],
+    ['sTopCtrlX2',    'vTopCtrlX2',    'topCtrlX2',         3, '',  applyEyeShape],
     ['sBotArcIn',     'vBotArcIn',     'botArcInner',       2, '',  applyEyeShape],
     ['sBotArcOut',    'vBotArcOut',    'botArcOuter',       2, '',  applyEyeShape],
     ['sBotDepth',     'vBotDepth',     'botMidDepth',       2, '',  applyEyeShape],
