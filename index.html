@@ -177,7 +177,10 @@
         <div class="slider-row"><label>Ширина зрачка</label><input type="range" id="sPupilW" min="0.01" max="0.70" step="0.002" value="0.0875"><span class="val" id="vPupilW">0.088</span></div>
         <div class="slider-row"><label>Высота зрачка</label><input type="range" id="sPupilH" min="0.01" max="1.00" step="0.002" value="0.13125"><span class="val" id="vPupilH">0.131</span></div>
         <div class="slider-row"><label>Форма зрачка (эксп.)</label><input type="range" id="sPupilExp" min="0.6" max="6" step="0.1" value="2"><span class="val" id="vPupilExp">2.0</span></div>
-        <div class="reset-row" style="margin-top:6px;"><button class="preset-btn" id="btnGoatPupil">Козий зрачок</button></div>
+        <div class="reset-row" style="margin-top:6px;">
+          <button class="preset-btn" id="btnDefaultPupil">Обычный зрачок</button>
+          <button class="preset-btn" id="btnGoatPupil">Козий зрачок</button>
+        </div>
         <div class="slider-row">
           <label>Привязка радужки</label>
           <select id="irisAnchor">
@@ -239,8 +242,8 @@
 
       <div class="sub-title">Верхняя дуга (3 точки, квадратичная Безье)</div>
       <div class="sliders">
-        <div class="slider-row"><label>Подъём у внутр.</label><input type="range" id="sTopArcIn" min="-0.5" max="0.8" step="0.01" value="0.35"><span class="val" id="vTopArcIn">0.35</span></div>
-        <div class="slider-row"><label>Подъём у внешн.</label><input type="range" id="sTopArcOut" min="-0.5" max="0.8" step="0.01" value="0.35"><span class="val" id="vTopArcOut">0.35</span></div>
+        <div class="slider-row"><label>Подъём у внутр.</label><input type="range" id="sTopArcIn" min="-0.5" max="1.5" step="0.01" value="0.35"><span class="val" id="vTopArcIn">0.35</span></div>
+        <div class="slider-row"><label>Подъём у внешн.</label><input type="range" id="sTopArcOut" min="-0.5" max="1.5" step="0.01" value="0.35"><span class="val" id="vTopArcOut">0.35</span></div>
         <div class="slider-row"><label>Пик по X (0..1)</label><input type="range" id="sTopMidT" min="0.1" max="0.9" step="0.02" value="0.50"><span class="val" id="vTopMidT">0.50</span></div>
       </div>
 
@@ -719,16 +722,11 @@
 
   // ============================================================
   // CANONICAL GEOMETRY INFO
-  // A = [innerX, innerYTop]   (single corner point, top=bottom)
-  // D = [-outerX, outerYTop]  (single corner point, top=bottom)
-  // Top: quadratic A -> C_top -> D
-  // Bottom: cubic D -> cpB1 -> cpB2 -> A
   // ============================================================
   function getCanonicalGeometryInfo(p) {
     var A = [ p.innerX, p.innerYTop ];
     var D = [ -p.outerX, p.outerYTop ];
 
-    // --- Top quadratic C ---
     var dxT = D[0] - A[0], dyT = D[1] - A[1];
     var LT = Math.hypot(dxT, dyT) || 1;
     var Tx = dxT / LT, Ty = dyT / LT;
@@ -741,7 +739,6 @@
       A[1] + dyT * p.topMidT + NyT * (arcT + arcSkew)
     ];
 
-    // --- Bottom cubic control points ---
     var dxB = A[0] - D[0], dyB = A[1] - D[1];
     var LB = Math.hypot(dxB, dyB) || 1;
     var Tbx = dxB / LB, Tby = dyB / LB;
@@ -757,7 +754,6 @@
       A[1] - Tby * (LB * 0.35) + Nby * (bIn + dMid)
     ];
 
-    // --- Scale & roll ---
     var scale = p.shapeScale;
     var rollRad = p.shapeRoll * Math.PI / 180;
     var cx0 = (p.innerX - p.outerX) / 2;
@@ -1241,7 +1237,6 @@
     var sign = mirror ? -1 : 1;
     var info = getCanonicalGeometryInfo(p);
 
-    // Stencil mask
     var shape = new THREE.Shape();
     shape.moveTo(sign * info.A_top[0], info.A_top[1]);
     shape.quadraticCurveTo(
@@ -1973,6 +1968,18 @@
     valueEl.textContent = parseFloat(slider.value).toFixed(dec) + suffix;
   });
 
+  // --- Default pupil preset ---
+  document.getElementById('btnDefaultPupil').addEventListener('click', function() {
+    params.pupilExp = 2.0;
+    params.pupilW = 0.0875;
+    params.pupilH = 0.13125;
+    syncUI();
+    applyPupilShape();
+    clearActivePreset();
+    saveSettings();
+  });
+
+  // --- Goat pupil preset ---
   document.getElementById('btnGoatPupil').addEventListener('click', function() {
     params.pupilExp = 4.0; params.pupilW = 0.30; params.pupilH = 0.045;
     syncUI(); applyPupilShape(); clearActivePreset(); saveSettings();
